@@ -94,6 +94,14 @@ void SpatialUIManager::CompilePanelShader() {
     glAttachShader(m_panelShaderProgram, fragmentShader);
     glLinkProgram(m_panelShaderProgram);
 
+    GLint linked = 0;
+    glGetProgramiv(m_panelShaderProgram, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        char infoLog[512];
+        glGetProgramInfoLog(m_panelShaderProgram, sizeof(infoLog), NULL, infoLog);
+        SDL_LogError(SDL_LOG_CATEGORY_ERROR, "[SpatialUIManager] Panel shader link failed: %s", infoLog);
+    }
+
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
@@ -138,6 +146,7 @@ void SpatialUIManager::BeginFrame() {
     ImGui_ImplSDL3_NewFrame();
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(static_cast<float>(GetAtlasSize()), static_cast<float>(GetAtlasSize()));
+    io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
     ImGui::NewFrame();
 }
 
