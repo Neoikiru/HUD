@@ -9,6 +9,9 @@
 #ifdef HUD_PLATFORM_RPI5
 #include "Drivers/GpioButton.hpp"
 #include "Drivers/RpiSensorBackend.hpp"
+#else
+#include "Desktop/DesktopButton.hpp"
+#include "Desktop/DesktopSensorBackend.hpp"
 #endif
 
 int main(int argc, char* argv[]) {
@@ -25,8 +28,19 @@ int main(int argc, char* argv[]) {
         auto button = std::make_unique<Drivers::GpioButton>(17);
         auto sensors = std::make_unique<Drivers::RpiSensorBackend>(state, config.cameraCalib);
 #else
-        std::unique_ptr<Core::IActionButton> button = nullptr;
-        std::unique_ptr<Core::ISensorBackend> sensors = nullptr;
+        // Comfortable windowed defaults for local desktop simulation
+        config.windowWidth = 720;
+        config.windowHeight = 720;
+        config.fullscreen = false;
+        config.displayCalib.fx = 600.0f;
+        config.displayCalib.fy = 600.0f;
+        config.displayCalib.cx = 360.0f;
+        config.displayCalib.cy = 360.0f;
+        config.displayCalib.displayRotationDeg = 0.0f;
+        config.displayCalib.applyBnoMountTransform = false;
+
+        auto button = std::make_unique<Desktop::DesktopButton>();
+        auto sensors = std::make_unique<Desktop::DesktopSensorBackend>(state, config.windowWidth, config.windowHeight);
 #endif
 
         app.Initialize(config, std::move(button), std::move(sensors));

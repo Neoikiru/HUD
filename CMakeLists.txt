@@ -227,6 +227,37 @@ if(HUD_TARGET_PLATFORM STREQUAL "RPI5")
     else()
         target_compile_options(hud PRIVATE -Wall -Wextra -pedantic)
     endif()
+else()
+    # --- Desktop Simulation Target (Pure Mouse/Keyboard Mock) ---
+    add_library(hud_hw_desktop STATIC
+        src/Desktop/DesktopButton.cpp
+        src/Desktop/DesktopSensorBackend.cpp
+    )
+
+    target_link_libraries(hud_hw_desktop PUBLIC
+        hud_core
+    )
+
+    if(MSVC)
+        target_compile_options(hud_hw_desktop PRIVATE /W4)
+    else()
+        target_compile_options(hud_hw_desktop PRIVATE -Wall -Wextra -pedantic)
+    endif()
+
+    add_executable(hud
+        src/main.cpp
+    )
+
+    target_link_libraries(hud PRIVATE
+        hud_core
+        hud_hw_desktop
+    )
+
+    if(MSVC)
+        target_compile_options(hud PRIVATE /W4)
+    else()
+        target_compile_options(hud PRIVATE -Wall -Wextra -pedantic)
+    endif()
 endif()
 
 # --- Unit Tests ---
