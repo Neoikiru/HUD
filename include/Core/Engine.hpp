@@ -1,13 +1,13 @@
 #pragma once
 #include <memory>
+#include <vector>
 
 #include "Core/AppConfig.hpp"
 #include "Core/HomeAssistantClient.hpp"
+#include "Core/IActionButton.hpp"
+#include "Core/ISensorBackend.hpp"
 #include "Core/InteractionBridge.hpp"
 #include "Core/SharedState.hpp"
-#include "Drivers/GpioButton.hpp"
-#include "Perception/HandTracking/HandTracking.hpp"
-#include "Perception/PerceptionService.hpp"
 #include "Rendering/ARCamera.hpp"
 #include "Rendering/DisplayManager.hpp"
 #include "Rendering/SpatialUIManager.hpp"
@@ -17,10 +17,11 @@ namespace Core {
 
 class Engine {
    public:
-    Engine();
+    explicit Engine(std::shared_ptr<SharedState> state = std::make_shared<SharedState>());
     ~Engine();
 
-    void Initialize(const AppConfig& config);
+    void Initialize(const AppConfig& config, std::unique_ptr<IActionButton> actionButton,
+                    std::unique_ptr<ISensorBackend> sensorBackend);
     void Run();
 
    private:
@@ -33,17 +34,14 @@ class Engine {
     // Modules
     std::shared_ptr<SharedState> m_state;
     Rendering::DisplayManager m_display;
-    std::unique_ptr<Perception::PerceptionService> m_perception;
-    std::unique_ptr<Perception::HandTracker> m_handTracker;
-
-    // Input (Main thread)
-    std::unique_ptr<Drivers::GpioButton> m_actionButton;
+    std::unique_ptr<ISensorBackend> m_sensorBackend;
+    std::unique_ptr<IActionButton> m_actionButton;
 
     SDL_Texture* m_cameraTexture = nullptr;
     std::vector<uint32_t> m_conversionBuffer;
 
     Rendering::ARCamera m_arCamera;
-    std::vector<std::unique_ptr<UI::SpatialWindow> > m_windows;
+    std::vector<std::unique_ptr<UI::SpatialWindow>> m_windows;
 
     std::shared_ptr<Rendering::SpatialUIManager> m_uiManager;
 

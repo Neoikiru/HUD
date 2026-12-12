@@ -18,11 +18,11 @@
 #include "UI/Widgets/FanWidget.hpp"
 
 namespace Core {
-Engine::Engine() : m_isRunning(false) { m_state = std::make_shared<SharedState>(); }
+Engine::Engine(std::shared_ptr<SharedState> state)
+    : m_isRunning(false), m_state(state ? std::move(state) : std::make_shared<SharedState>()) {}
 
 Engine::~Engine() {
-    if (m_perception) m_perception->Stop();
-    if (m_handTracker) m_handTracker->Stop();
+    if (m_sensorBackend) m_sensorBackend->Stop();
     if (m_cameraTexture) SDL_DestroyTexture(m_cameraTexture);
 
     for (auto& window : m_windows) {
@@ -34,7 +34,8 @@ Engine::~Engine() {
     SDL_Quit();
 }
 
-void Engine::Initialize(const AppConfig& config) {
+void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> actionButton,
+                        std::unique_ptr<ISensorBackend> sensorBackend) {
     ThreadUtils::SetThreadName("Engine");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[Engine] SDL Init Failed: %s", SDL_GetError());
@@ -55,13 +56,11 @@ void Engine::Initialize(const AppConfig& config) {
     m_uiManager = std::make_shared<Rendering::SpatialUIManager>();
     m_uiManager->Init(m_display.GetWindow(), m_display.GetContext());
 
-    m_actionButton = std::make_unique<Drivers::GpioButton>(17);
-
-    m_perception = std::make_unique<Perception::PerceptionService>(m_state, config.cameraCalib);
-    m_perception->Start();
-
-    m_handTracker = std::make_unique<Perception::HandTracker>(m_state, config.cameraCalib);
-    m_handTracker->Start();
+    m_actionButton = std::move(actionButton);
+    m_sensorBackend = std::move(sensorBackend);
+    if (m_sensorBackend) {
+        m_sensorBackend->Start();
+    }
 
     m_arCamera.Init(m_state, config.displayCalib, config.ergonomicTrim, static_cast<float>(config.windowWidth),
                     static_cast<float>(config.windowHeight));
@@ -145,10 +144,14 @@ void Engine::Initialize(const AppConfig& config) {
     lampPanel->setVisible(true);
     m_windows.push_back(std::move(lampPanel));
 
+#ifdef HUD_PLATFORM_RPI5
     ThreadUtils::PinThreadToCore(0);
+    SDL_Log("[Engine] Engine Initialized. Main Thread on Core 0.");
+#else
+    SDL_Log("[Engine] Engine Initialized (Desktop Mode).");
+#endif
 
     m_isRunning = true;
-    SDL_Log("[Engine] Engine Initialized. Main Thread on Core 0.");
 }
 
 void Engine::Run() {
@@ -215,20 +218,28 @@ void Engine::HandleInput() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         ImGui_ImplSDL3_ProcessEvent(&event);
+        if (m_actionButton) m_actionButton->ProcessEvent(event);
+        if (m_sensorBackend) m_sensorBackend->ProcessEvent(event);
         if (event.type == SDL_EVENT_QUIT) m_isRunning = false;
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) m_isRunning = false;
     }
 
-    m_actionButton->Update();
+    if (m_actionButton) {
+        m_actionButton->Update();
 
-    if (m_actionButton->IsDoubleTapped()) {
-        SDL_Log("[Engine] Action: Double Tap!");
-        m_arCamera.ResetCalibration();
+        if (m_actionButton->IsDoubleTapped()) {
+            SDL_Log("[Engine] Action: Double Tap!");
+            m_arCamera.ResetCalibration();
+        }
     }
 }
 
 void Engine::Update(double dt) {
     m_state->frameTime.store(dt);
+
+    if (m_sensorBackend) {
+        m_sensorBackend->Update(static_cast<float>(dt));
+    }
 
     m_arCamera.Update();
 

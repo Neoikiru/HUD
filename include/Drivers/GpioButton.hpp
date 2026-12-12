@@ -2,21 +2,23 @@
 #include <cstdint>
 #include <memory>
 
+#include "Core/IActionButton.hpp"
+
 namespace Drivers {
 
-class GpioButton {
+class GpioButton : public Core::IActionButton {
    public:
     explicit GpioButton(int pin);
-    ~GpioButton();
+    ~GpioButton() override;
 
-    void Update();
+    void Update() override;
 
-    bool IsPressed() const;
-    bool WasPressed() const;
-    bool WasReleased() const;
+    bool IsPressed() const override;
+    bool WasPressed() const override;
+    bool WasReleased() const override;
 
-    bool IsLongPressed(float seconds);
-    bool IsDoubleTapped();
+    bool IsLongPressed(float seconds) override;
+    bool IsDoubleTapped() override;
 
     int GetClickCount() const;
 

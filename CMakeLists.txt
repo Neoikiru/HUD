@@ -93,6 +93,7 @@ add_library(hud_core STATIC
     src/glad.c
 
     src/Core/AppConfig.cpp
+    src/Core/Engine.cpp
     src/Core/HomeAssistantClient.cpp
     src/Core/InteractionBridge.cpp
     src/Core/ThreadUtils.cpp
@@ -191,9 +192,12 @@ if(HUD_TARGET_PLATFORM STREQUAL "RPI5")
         src/Drivers/BNO08xDriver.cpp
         src/Drivers/GpioButton.cpp
         src/Drivers/CameraDriver.cpp
+        src/Drivers/RpiSensorBackend.cpp
         src/Utils/LensDistortion.cpp
         ${SH2_SOURCES}
     )
+
+    target_compile_definitions(hud_core PUBLIC HUD_PLATFORM_RPI5)
 
     target_include_directories(hud_hw_rpi PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/sh2
@@ -211,7 +215,6 @@ if(HUD_TARGET_PLATFORM STREQUAL "RPI5")
 
     add_executable(hud
         src/main.cpp
-        src/Core/Engine.cpp
     )
 
     target_link_libraries(hud PRIVATE
