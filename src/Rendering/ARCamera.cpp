@@ -63,25 +63,28 @@ void ARCamera::Update() {
         slamTranslation = m_state->slamPosition;
     }
 
-    // Raw BNO08x axes
+    // Raw IMU orientation -> headset frame
     glm::quat imu = glm::normalize(rawImuRotation);
-    glm::vec3 bnoX = imu * glm::vec3(1.0f, 0.0f, 0.0f);
-    glm::vec3 bnoY = imu * glm::vec3(0.0f, 1.0f, 0.0f);
-    glm::vec3 bnoZ = imu * glm::vec3(0.0f, 0.0f, 1.0f);
+    glm::quat hardwareImu = imu;
+    if (m_dispCalib.applyBnoMountTransform) {
+        glm::vec3 bnoX = imu * glm::vec3(1.0f, 0.0f, 0.0f);
+        glm::vec3 bnoY = imu * glm::vec3(0.0f, 1.0f, 0.0f);
+        glm::vec3 bnoZ = imu * glm::vec3(0.0f, 0.0f, 1.0f);
 
-    // 45-degree diagonal mount fix
-    glm::vec3 rawUp = bnoZ;
-    glm::vec3 rawForward = glm::normalize(bnoX + bnoY);
-    glm::vec3 rawRight = glm::normalize(glm::cross(rawForward, rawUp));
-    rawForward = glm::normalize(glm::cross(rawUp, rawRight));
+        // 45-degree diagonal mount fix
+        glm::vec3 rawUp = bnoZ;
+        glm::vec3 rawForward = glm::normalize(bnoX + bnoY);
+        glm::vec3 rawRight = glm::normalize(glm::cross(rawForward, rawUp));
+        rawForward = glm::normalize(glm::cross(rawUp, rawRight));
 
-    // Golden state vectors
-    glm::vec3 headsetUp = -rawUp;
-    glm::vec3 headsetRight = rawRight;
-    glm::vec3 headsetForward = -rawForward;
+        // Golden state vectors
+        glm::vec3 headsetUp = -rawUp;
+        glm::vec3 headsetRight = rawRight;
+        glm::vec3 headsetForward = -rawForward;
 
-    glm::mat3 rotMat(headsetRight, headsetUp, -headsetForward);
-    glm::quat hardwareImu = glm::quat_cast(rotMat);
+        glm::mat3 rotMat(headsetRight, headsetUp, -headsetForward);
+        hardwareImu = glm::quat_cast(rotMat);
+    }
 
     // Face-fit trim
     glm::quat faceFit = glm::angleAxis(glm::radians(m_trim.yawDeg), glm::vec3(0.0f, 1.0f, 0.0f)) *
