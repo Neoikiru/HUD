@@ -28,19 +28,21 @@ int main(int argc, char* argv[]) {
         auto button = std::make_unique<Drivers::GpioButton>(17);
         auto sensors = std::make_unique<Drivers::RpiSensorBackend>(state, config.cameraCalib);
 #else
-        // Comfortable windowed defaults for local desktop simulation
+        // Render at authentic 240x240 Pi HUD resolution and nearest-blit to a 720x720 window
         config.windowWidth = 720;
         config.windowHeight = 720;
+        config.renderWidth = 240;
+        config.renderHeight = 240;
         config.fullscreen = false;
-        config.displayCalib.fx = 600.0f;
-        config.displayCalib.fy = 600.0f;
-        config.displayCalib.cx = 360.0f;
-        config.displayCalib.cy = 360.0f;
+        config.displayCalib.cx = 120.0f;
+        config.displayCalib.cy = 120.0f;
         config.displayCalib.displayRotationDeg = 0.0f;
         config.displayCalib.applyBnoMountTransform = false;
 
         auto button = std::make_unique<Desktop::DesktopButton>();
-        auto sensors = std::make_unique<Desktop::DesktopSensorBackend>(state, config.windowWidth, config.windowHeight);
+        auto sensors = std::make_unique<Desktop::DesktopSensorBackend>(state, config.windowWidth, config.windowHeight,
+                                                                       config.displayCalib, config.renderWidth,
+                                                                       config.renderHeight);
 #endif
 
         app.Initialize(config, std::move(button), std::move(sensors));

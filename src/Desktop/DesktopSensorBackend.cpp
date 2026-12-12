@@ -14,14 +14,17 @@ constexpr float kLookSensitivity = 0.005f;
 constexpr float kMaxPitchRad = glm::radians(85.0f);
 constexpr float kMoveSpeedMetersPerSec = 1.5f;
 constexpr float kPointerDepthMeters = 0.35f;
-constexpr float kPointerHalfSpanMeters = 0.25f;
 
 }  // namespace
 
-DesktopSensorBackend::DesktopSensorBackend(std::shared_ptr<Core::SharedState> state, int windowWidth, int windowHeight)
+DesktopSensorBackend::DesktopSensorBackend(std::shared_ptr<Core::SharedState> state, int windowWidth, int windowHeight,
+                                           Core::DisplayCalibration dispCalib, int renderWidth, int renderHeight)
     : m_state(std::move(state)),
       m_windowWidth(std::max(windowWidth, 1)),
       m_windowHeight(std::max(windowHeight, 1)),
+      m_dispCalib(dispCalib),
+      m_renderWidth(std::max(renderWidth, 1)),
+      m_renderHeight(std::max(renderHeight, 1)),
       m_mouseX(static_cast<float>(m_windowWidth) * 0.5f),
       m_mouseY(static_cast<float>(m_windowHeight) * 0.5f) {}
 
@@ -138,12 +141,15 @@ void DesktopSensorBackend::Update(float deltaTime) {
         headRot = m_state->headRotation;
     }
 
-    float ndcX = (m_mouseX / static_cast<float>(m_windowWidth)) * 2.0f - 1.0f;
-    float ndcY = 1.0f - (m_mouseY / static_cast<float>(m_windowHeight)) * 2.0f;
+    // Unproject mouse cursor through the exact ARCamera display intrinsics
+    float px = (m_mouseX / static_cast<float>(m_windowWidth)) * static_cast<float>(m_renderWidth);
+    float py = (m_mouseY / static_cast<float>(m_windowHeight)) * static_cast<float>(m_renderHeight);
+    float rayX = (px - m_dispCalib.cx) / m_dispCalib.fx;
+    float rayY = (m_dispCalib.cy - py) / m_dispCalib.fy;
 
-    glm::vec3 localIndex(ndcX * kPointerHalfSpanMeters, ndcY * kPointerHalfSpanMeters, -kPointerDepthMeters);
-    glm::vec3 localThumb = m_isPinching ? localIndex : (localIndex + glm::vec3(-0.025f, -0.025f, 0.01f));
-    glm::vec3 localWrist = localIndex + glm::vec3(0.0f, -0.10f, 0.05f);
+    glm::vec3 localIndex(rayX * kPointerDepthMeters, rayY * kPointerDepthMeters, -kPointerDepthMeters);
+    glm::vec3 localThumb = m_isPinching ? localIndex : (localIndex + glm::vec3(-0.012f, -0.012f, 0.005f));
+    glm::vec3 localWrist = localIndex + glm::vec3(0.0f, -0.045f, 0.02f);
 
     std::array<glm::vec3, Core::kHandLandmarkCount> worldSkeleton{};
     for (size_t i = 0; i < Core::kHandLandmarkCount; ++i) {

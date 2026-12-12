@@ -4,6 +4,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <memory>
 
+#include "Core/AppConfig.hpp"
 #include "Core/ISensorBackend.hpp"
 #include "Core/SharedState.hpp"
 
@@ -17,7 +18,9 @@ namespace Desktop {
 //   - Left-click         : pinch
 class DesktopSensorBackend : public Core::ISensorBackend {
    public:
-    DesktopSensorBackend(std::shared_ptr<Core::SharedState> state, int windowWidth, int windowHeight);
+    DesktopSensorBackend(std::shared_ptr<Core::SharedState> state, int windowWidth, int windowHeight,
+                         Core::DisplayCalibration dispCalib = Core::DisplayCalibration{}, int renderWidth = 240,
+                         int renderHeight = 240);
     ~DesktopSensorBackend() override = default;
 
     void Start() override;
@@ -33,6 +36,9 @@ class DesktopSensorBackend : public Core::ISensorBackend {
     std::shared_ptr<Core::SharedState> m_state;
     int m_windowWidth = 720;
     int m_windowHeight = 720;
+    Core::DisplayCalibration m_dispCalib;
+    int m_renderWidth = 240;
+    int m_renderHeight = 240;
 
     // Simulated head orientation (right-handed OpenGL: yaw around +Y, pitch around +X)
     float m_yawRad = 0.0f;
