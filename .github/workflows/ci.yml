@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  desktop-build-and-test:
+    name: Desktop Build & Unit Tests (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtest-dev \
+            libx11-dev \
+            libxext-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxrandr-dev \
+            libxss-dev \
+            libxfixes-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libgl1-mesa-dev
+
+      - name: Configure (desktop-debug)
+        run: cmake --preset desktop-debug -G Ninja
+
+      - name: Build
+        run: cmake --build build-desktop --parallel
+
+      - name: Run unit tests
+        run: ctest --preset desktop-debug --output-on-failure
+
+  rpi5-cross-build:
+    name: Raspberry Pi 5 Cross-Build (ARM64 Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ARM64 cross-compile image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker
+          load: true
+          tags: rpi5-cross-builder:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Cross-compile HUD for Raspberry Pi 5
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/project" \
+            -w /project \
+            rpi5-cross-builder:latest \
+            /bin/bash -c "
+              cmake --preset rpi5-cross-release && \
+              cmake --build cmake-build-release-rpi5 --parallel
+            "

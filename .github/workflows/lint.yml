@@ -4,11 +4,12 @@ jobs:
   clang-format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - name: Check C++ formatting
-        uses: DoozyX/clang-format-lint-action@v0.15
+        uses: DoozyX/clang-format-lint-action@v0.18.2
         with:
           source: '.'
+          exclude: './assets ./src/Drivers/sh2 ./include/glad ./include/KHR'
           extensions: 'hpp,cpp'
-          clangFormatVersion: 16
+          clangFormatVersion: 18
           style: 'file'

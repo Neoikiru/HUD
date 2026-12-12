@@ -1,0 +1,5 @@
+assets/**
+src/Drivers/sh2/**
+src/glad.c
+include/glad/**
+include/KHR/**
