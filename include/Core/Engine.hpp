@@ -1,9 +1,10 @@
 #pragma once
 #include <memory>
 
+#include "Core/AppConfig.hpp"
+#include "Core/HomeAssistantClient.hpp"
 #include "Core/InteractionBridge.hpp"
 #include "Core/SharedState.hpp"
-#include "Core/Types.hpp"
 #include "Drivers/GpioButton.hpp"
 #include "Perception/HandTracking/HandTracking.hpp"
 #include "Perception/PerceptionService.hpp"
@@ -19,7 +20,7 @@ class Engine {
     Engine();
     ~Engine();
 
-    void Initialize(const EngineConfig& config);
+    void Initialize(const AppConfig& config);
     void Run();
 
    private:
@@ -47,6 +48,7 @@ class Engine {
     std::shared_ptr<Rendering::SpatialUIManager> m_uiManager;
 
     std::unique_ptr<InteractionBridge> m_interactionBridge;
+    std::unique_ptr<HomeAssistantClient> m_haClient;
 };
 
 }  // namespace Core

@@ -26,7 +26,7 @@ void UI::DemoCubeWindow::Init() {
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_EBO);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
 
     // Setup 2D navigation arrow
@@ -39,7 +39,7 @@ void UI::DemoCubeWindow::Init() {
     glBindVertexArray(m_arrowVAO);
     glBindBuffer(GL_ARRAY_BUFFER, m_arrowVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(arrowVerts), arrowVerts, GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
 
     float headsetVerts[] = {
@@ -63,7 +63,7 @@ void UI::DemoCubeWindow::Init() {
     glBindVertexArray(m_axisVAO);
     glBindBuffer(GL_ARRAY_BUFFER, m_axisVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(headsetVerts), headsetVerts, GL_STATIC_DRAW);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
 
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -75,7 +75,7 @@ void UI::DemoCubeWindow::Update(float deltaTime) {
     transform.rotation = spin * transform.rotation;
 }
 
-void UI::DemoCubeWindow::Render(const glm::mat4 &viewProjectionMatrix) {
+void UI::DemoCubeWindow::Render(const glm::mat4& viewProjectionMatrix) {
     if (!m_isVisible) return;
 
     glUseProgram(m_shaderProgram);
@@ -95,15 +95,41 @@ void UI::DemoCubeWindow::Render(const glm::mat4 &viewProjectionMatrix) {
 }
 
 void UI::DemoCubeWindow::Destroy() {
-    glDeleteVertexArrays(1, &m_VAO);
-    glDeleteBuffers(1, &m_VBO);
-    glDeleteBuffers(1, &m_EBO);
-    glDeleteVertexArrays(1, &m_arrowVAO);
-    glDeleteBuffers(1, &m_arrowVBO);
-    glDeleteProgram(m_shaderProgram);
+    if (m_VAO) {
+        glDeleteVertexArrays(1, &m_VAO);
+        m_VAO = 0;
+    }
+    if (m_VBO) {
+        glDeleteBuffers(1, &m_VBO);
+        m_VBO = 0;
+    }
+    if (m_EBO) {
+        glDeleteBuffers(1, &m_EBO);
+        m_EBO = 0;
+    }
+    if (m_arrowVAO) {
+        glDeleteVertexArrays(1, &m_arrowVAO);
+        m_arrowVAO = 0;
+    }
+    if (m_arrowVBO) {
+        glDeleteBuffers(1, &m_arrowVBO);
+        m_arrowVBO = 0;
+    }
+    if (m_axisVAO) {
+        glDeleteVertexArrays(1, &m_axisVAO);
+        m_axisVAO = 0;
+    }
+    if (m_axisVBO) {
+        glDeleteBuffers(1, &m_axisVBO);
+        m_axisVBO = 0;
+    }
+    if (m_shaderProgram) {
+        glDeleteProgram(m_shaderProgram);
+        m_shaderProgram = 0;
+    }
 }
 
-void CheckShaderError(unsigned int shader, const std::string &type) {
+void CheckShaderError(unsigned int shader, const std::string& type) {
     int success;
     char infoLog[1024];
     if (type != "PROGRAM") {
@@ -124,7 +150,7 @@ void CheckShaderError(unsigned int shader, const std::string &type) {
 }
 
 void UI::DemoCubeWindow::CompileShaders() {
-    const char *vertexShaderSource = R"(
+    const char* vertexShaderSource = R"(
         #version 300 es
         layout (location = 0) in vec3 aPos;
         uniform mat4 u_MVP;
@@ -133,7 +159,7 @@ void UI::DemoCubeWindow::CompileShaders() {
         }
     )";
 
-    const char *fragmentShaderSource = R"(
+    const char* fragmentShaderSource = R"(
         #version 300 es
         precision mediump float;
         uniform vec4 u_Color;

@@ -75,8 +75,8 @@ class OneEuroFilter {
     double mincutoff;
     double beta_;
     double dcutoff;
-    LowPassFilter *x;
-    LowPassFilter *dx;
+    LowPassFilter* x;
+    LowPassFilter* dx;
     TimeStamp lasttime;
 
     double alpha(double cutoff);

@@ -3,28 +3,29 @@
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_timer.h>
 
+#include <algorithm>
+#include <cmath>
+
 #include "Core/ThreadUtils.hpp"
 
 namespace Perception {
 
-glm::vec3 MapCameraPixelToLocal3D(const cv::Point2f& pixel, float depthZ) {
-    const float cam_fx = 470.326f;
-    const float cam_fy = 462.444f;
-    const float cam_cx = 307.401f;
-    const float cam_cy = 232.849f;
+namespace {
 
-    // Pure optics
-    float ray_x = (pixel.x - cam_cx) / cam_fx;
-    float ray_y = (pixel.y - cam_cy) / cam_fy;
+glm::vec3 MapCameraPixelToLocal3D(const cv::Point2f& pixel, float depthZ, const Core::CameraCalibration& calib) {
+    float ray_x = (pixel.x - static_cast<float>(calib.cx)) / static_cast<float>(calib.fx);
+    float ray_y = (pixel.y - static_cast<float>(calib.cy)) / static_cast<float>(calib.fy);
 
     glm::vec3 cam3D(ray_x * depthZ, ray_y * depthZ, depthZ);
-    glm::vec3 eyeOffset(-0.0554f, -0.0092f, 0.0580f);
-    glm::vec3 local3D = cam3D - eyeOffset;
+    glm::vec3 local3D = cam3D - calib.eyeOffset;
 
     return glm::vec3(local3D.x, -local3D.y, -local3D.z);
 }
 
-HandTracker::HandTracker(const std::shared_ptr<Core::SharedState>& state) : m_state(state) {}
+}  // namespace
+
+HandTracker::HandTracker(const std::shared_ptr<Core::SharedState>& state, Core::CameraCalibration cameraCalib)
+    : m_state(state), m_cameraCalib(cameraCalib) {}
 
 HandTracker::~HandTracker() { Stop(); }
 
@@ -45,14 +46,12 @@ bool HandTracker::Init() {
 }
 
 void HandTracker::Start() {
-    if (m_running) return;
-    m_running = true;
+    if (m_running.exchange(true)) return;
     m_thread = std::thread(&HandTracker::WorkerLoop, this);
 }
 
 void HandTracker::Stop() {
-    if (!m_running) return;
-    m_running = false;
+    if (!m_running.exchange(false)) return;
 
     if (m_thread.joinable()) {
         m_thread.join();
@@ -74,16 +73,20 @@ void HandTracker::WorkerLoop() {
 
     Core::ThreadUtils::PinThreadToCore(2);
 
-    while (m_running) {
+    while (m_running.load()) {
         std::shared_ptr<Core::CameraFrame> frame = nullptr;
         {
             std::lock_guard<std::mutex> lock(m_state->cameraMutex);
             if (!m_state->cameraQueue.empty()) {
-                frame = m_state->cameraQueue.back();
+                const auto& latest = m_state->cameraQueue.back();
+                if (latest && latest->timestamp_us != m_lastFrameTimestampUs) {
+                    frame = latest;
+                    m_lastFrameTimestampUs = latest->timestamp_us;
+                }
             }
         }
 
-        // Process new frame
+        // Process new frame only
         if (frame) {
             uint64_t startTime = SDL_GetTicks();
 
@@ -96,34 +99,38 @@ void HandTracker::WorkerLoop() {
             glm::vec3 calculatedWorldPointer(0.0f);
             glm::vec3 calculatedWorldWrist(0.0f);
             glm::vec3 calculatedWorldThumb(0.0f);
+            std::array<glm::vec3, Core::kHandLandmarkCount> calculatedWorldSkeleton{};
             bool validWorldPointer = false;
             bool currentlyPinching = false;
 
-            if (!data.empty()) {
+            if (!data.empty() && data[0].skeleton.size() >= Core::kHandLandmarkCount) {
                 double timestamp_sec = SDL_GetTicksNS() / 1000000000.0;
 
                 // Filter first detected hand
                 PalmObject& hand = data[0];
-                if (!hand.skeleton.empty()) {
-                    for (size_t i = 0; i < 21; i++) {
-                        hand.skeleton[i].x = filters_x[i]->filter(hand.skeleton[i].x, timestamp_sec);
-                        hand.skeleton[i].y = filters_y[i]->filter(hand.skeleton[i].y, timestamp_sec);
-                    }
+                for (size_t i = 0; i < Core::kHandLandmarkCount; i++) {
+                    hand.skeleton[i].x = filters_x[i]->filter(hand.skeleton[i].x, timestamp_sec);
+                    hand.skeleton[i].y = filters_y[i]->filter(hand.skeleton[i].y, timestamp_sec);
                 }
 
-                // Calculate local 3D position at 20cm depth
+                // Calculate local 3D positions at 20cm base depth
                 constexpr float safeDepthMeters = 0.20f;
-                glm::vec3 wrist = MapCameraPixelToLocal3D(hand.skeleton[0], safeDepthMeters);
-                glm::vec3 indexTip = MapCameraPixelToLocal3D(hand.skeleton[8], safeDepthMeters);
-                glm::vec3 thumbTip = MapCameraPixelToLocal3D(hand.skeleton[4], safeDepthMeters);
+                std::array<glm::vec3, Core::kHandLandmarkCount> localSkeleton{};
+                for (size_t i = 0; i < Core::kHandLandmarkCount; i++) {
+                    localSkeleton[i] = MapCameraPixelToLocal3D(hand.skeleton[i], safeDepthMeters, m_cameraCalib);
+                }
 
-                // Pinch detection
+                glm::vec3& wrist = localSkeleton[0];
+                glm::vec3& thumbTip = localSkeleton[4];
+                glm::vec3& indexTip = localSkeleton[8];
+
+                // Scale-invariant pinch detection with hysteresis
+                glm::vec2 wristPix(hand.skeleton[0].x, hand.skeleton[0].y);
+                glm::vec2 middleMcpPix(hand.skeleton[9].x, hand.skeleton[9].y);
                 glm::vec2 thumbPix(hand.skeleton[4].x, hand.skeleton[4].y);
                 glm::vec2 indexPix(hand.skeleton[8].x, hand.skeleton[8].y);
 
-                float pinchDistance = glm::distance(thumbPix, indexPix);
-
-                currentlyPinching = (pinchDistance < 40.0f);
+                currentlyPinching = m_pinchDetector.Update(wristPix, middleMcpPix, thumbPix, indexPix);
 
                 // 3D depth heuristic
                 glm::vec2 wristXY(wrist.x, wrist.y);
@@ -156,18 +163,25 @@ void HandTracker::WorkerLoop() {
                     slamPos = m_state->slamPosition;
                 }
 
-                // Map anatomical points to world
-                calculatedWorldThumb = slamPos + (headRotation * thumbTip);
-                calculatedWorldPointer = slamPos + (headRotation * indexTip);
-                calculatedWorldWrist = slamPos + (headRotation * wrist);
+                // Map all 21 anatomical joints to world space
+                for (size_t i = 0; i < Core::kHandLandmarkCount; i++) {
+                    calculatedWorldSkeleton[i] = slamPos + (headRotation * localSkeleton[i]);
+                }
+
+                calculatedWorldThumb = calculatedWorldSkeleton[4];
+                calculatedWorldPointer = calculatedWorldSkeleton[8];
+                calculatedWorldWrist = calculatedWorldSkeleton[0];
                 validWorldPointer = true;
+            } else {
+                m_pinchDetector.Reset();
             }
 
             uint64_t latency = (SDL_GetTicks() - startTime);
 
             {
                 std::lock_guard lock(m_state->handMutex);
-                m_state->objects = std::move(data);
+                m_state->worldSkeleton = calculatedWorldSkeleton;
+                m_state->hasSkeleton = validWorldPointer;
                 m_state->worldPointer = calculatedWorldPointer;
                 m_state->worldWrist = calculatedWorldWrist;
                 m_state->isPointerActive = validWorldPointer;

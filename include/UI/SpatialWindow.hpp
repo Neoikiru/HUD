@@ -37,7 +37,7 @@ class SpatialWindow {
 
     virtual void Update(float deltaTime) = 0;
 
-    virtual void Render(const glm::mat4 &viewProjectionMatrix) = 0;
+    virtual void Render(const glm::mat4& viewProjectionMatrix) = 0;
 
     virtual void Destroy() = 0;
 

@@ -11,14 +11,14 @@
 namespace UI {
 class SpatialPanel : public SpatialWindow {
    public:
-    SpatialPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, std::string panelName, int pixelHeight,
-                 int pixelWidth);
+    SpatialPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, std::string panelName, int pixelWidth,
+                 int pixelHeight);
 
     void Init() override;
 
     void Update(float deltaTime) override;
 
-    void Render(const glm::mat4 &viewProjectionMatrix) override;
+    void Render(const glm::mat4& viewProjectionMatrix) override;
 
     void Destroy() override;
 
@@ -38,10 +38,6 @@ class SpatialPanel : public SpatialWindow {
 
     // OpenGL quad
     unsigned int m_VAO = 0, m_VBO = 0, m_EBO = 0;
-    unsigned int m_shaderProgram = 0;
-    unsigned int m_mvpLoc = 0;
-
-    void CompileShaders();
 
     void BuildQuad();
 };

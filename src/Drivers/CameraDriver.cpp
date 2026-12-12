@@ -9,7 +9,8 @@
 
 namespace Drivers {
 
-CameraDriver::CameraDriver(std::shared_ptr<Core::SharedState> state) : m_state(state) {}
+CameraDriver::CameraDriver(std::shared_ptr<Core::SharedState> state, Core::CameraCalibration calib)
+    : m_state(state), m_cameraCalib(calib) {}
 
 CameraDriver::~CameraDriver() { Stop(); }
 
@@ -33,7 +34,7 @@ bool CameraDriver::Init() {
 
     m_config->orientation = libcamera::Orientation::Rotate180;
 
-    libcamera::StreamConfiguration &streamConfig = m_config->at(0);
+    libcamera::StreamConfiguration& streamConfig = m_config->at(0);
     streamConfig.pixelFormat = libcamera::formats::RGB888;
     streamConfig.size = {640, 480};
     streamConfig.bufferCount = 4;
@@ -48,7 +49,7 @@ bool CameraDriver::Init() {
         return false;
     }
 
-    m_lensDistortion.Init(640, 480);
+    m_lensDistortion.Init(640, 480, m_cameraCalib);
 
     return true;
 }
@@ -57,22 +58,22 @@ void CameraDriver::Start() {
     if (!m_camera) return;
 
     m_allocator = std::make_unique<libcamera::FrameBufferAllocator>(m_camera);
-    libcamera::Stream *stream = m_config->at(0).stream();
+    libcamera::Stream* stream = m_config->at(0).stream();
 
     if (m_allocator->allocate(stream) < 0) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[CameraDriver] Failed to allocate buffers");
         return;
     }
 
-    const auto &buffers = m_allocator->buffers(stream);
+    const auto& buffers = m_allocator->buffers(stream);
     SDL_Log("[CameraDriver] Allocated %d buffers", (int)buffers.size());
 
-    for (const auto &buffer : buffers) {
-        const libcamera::FrameBuffer::Plane &plane = buffer->planes()[0];
+    for (const auto& buffer : buffers) {
+        const libcamera::FrameBuffer::Plane& plane = buffer->planes()[0];
         int fd = plane.fd.get();
         size_t length = plane.length;
 
-        void *data = mmap(NULL, length, PROT_READ, MAP_SHARED, fd, 0);
+        void* data = mmap(NULL, length, PROT_READ, MAP_SHARED, fd, 0);
         if (data == MAP_FAILED) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[CameraDriver] mmap failed");
             return;
@@ -85,7 +86,7 @@ void CameraDriver::Start() {
 
     // Create requests
 
-    for (const auto &buffer : buffers) {
+    for (const auto& buffer : buffers) {
         std::unique_ptr<libcamera::Request> request = m_camera->createRequest();
         if (!request) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[CameraDriver] Can't create request");
@@ -108,7 +109,7 @@ void CameraDriver::Start() {
     }
 
     SDL_Log("[CameraDriver] Queueing %d requests...", (int)m_requests.size());
-    for (auto &req : m_requests) {
+    for (auto& req : m_requests) {
         m_camera->queueRequest(req.get());
     }
 
@@ -123,7 +124,7 @@ void CameraDriver::Stop() {
     m_camera->stop();
     m_requests.clear();
 
-    for (auto const &[fd, addr] : m_mappedBuffers) {
+    for (auto const& [fd, addr] : m_mappedBuffers) {
         size_t len = m_bufferSizes[fd];
         munmap(addr, len);
     }
@@ -136,14 +137,14 @@ void CameraDriver::Stop() {
     m_camera.reset();
 }
 
-void CameraDriver::RequestCompleted(libcamera::Request *request) {
+void CameraDriver::RequestCompleted(libcamera::Request* request) {
     if (request->status() == libcamera::Request::RequestCancelled) return;
 
-    const libcamera::FrameBuffer *buffer = request->buffers().begin()->second;
-    const libcamera::FrameMetadata &metadata = buffer->metadata();
+    const libcamera::FrameBuffer* buffer = request->buffers().begin()->second;
+    const libcamera::FrameMetadata& metadata = buffer->metadata();
 
     int fd = buffer->planes()[0].fd.get();
-    void *data = m_mappedBuffers[fd];
+    void* data = m_mappedBuffers[fd];
     size_t len = m_bufferSizes[fd];
 
     auto frame = std::make_shared<Core::CameraFrame>();

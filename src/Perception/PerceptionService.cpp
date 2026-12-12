@@ -8,22 +8,21 @@
 
 namespace Perception {
 
-PerceptionService::PerceptionService(std::shared_ptr<Core::SharedState> state) : m_state(state) {
+PerceptionService::PerceptionService(std::shared_ptr<Core::SharedState> state, Core::CameraCalibration cameraCalib)
+    : m_state(state) {
     m_imu = std::make_unique<Drivers::BNO08xDriver>("/dev/i2c-1");
-    m_camera = std::make_unique<Drivers::CameraDriver>(state);
+    m_camera = std::make_unique<Drivers::CameraDriver>(state, cameraCalib);
 }
 
 PerceptionService::~PerceptionService() { Stop(); }
 
 void PerceptionService::Start() {
-    if (m_running) return;
-    m_running = true;
+    if (m_running.exchange(true)) return;
     m_thread = std::thread(&PerceptionService::WorkerLoop, this);
 }
 
 void PerceptionService::Stop() {
-    if (!m_running) return;
-    m_running = false;
+    if (!m_running.exchange(false)) return;
 
     if (m_camera) m_camera->Stop();
 

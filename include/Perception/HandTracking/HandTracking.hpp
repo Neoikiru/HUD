@@ -1,16 +1,20 @@
 #pragma once
 
+#include <atomic>
 #include <thread>
 
+#include "Core/AppConfig.hpp"
 #include "Core/SharedState.hpp"
 #include "Perception/HandTracking/hand.h"
 #include "Utils/OneEuroFilter.hpp"
+#include "Utils/PinchDetector.hpp"
 
 namespace Perception {
 
 class HandTracker {
    public:
-    explicit HandTracker(const std::shared_ptr<Core::SharedState> &state);
+    explicit HandTracker(const std::shared_ptr<Core::SharedState>& state,
+                         Core::CameraCalibration cameraCalib = Core::CameraCalibration{});
     ~HandTracker();
 
     bool Init();
@@ -29,11 +33,14 @@ class HandTracker {
     }
 
     std::shared_ptr<Core::SharedState> m_state;
+    Core::CameraCalibration m_cameraCalib;
     std::unique_ptr<Hand> m_handTracker;
     std::vector<std::unique_ptr<OneEuroFilter>> filters_x;
     std::vector<std::unique_ptr<OneEuroFilter>> filters_y;
     std::thread m_thread;
-    bool m_running = false;
+    std::atomic<bool> m_running{false};
+    Utils::PinchDetector m_pinchDetector;
+    uint64_t m_lastFrameTimestampUs = 0;
 };
 
 }  // namespace Perception

@@ -25,16 +25,16 @@ Engine::~Engine() {
     if (m_handTracker) m_handTracker->Stop();
     if (m_cameraTexture) SDL_DestroyTexture(m_cameraTexture);
 
-    for (auto &window : m_windows) {
+    for (auto& window : m_windows) {
         window->Destroy();
     }
 
-    m_uiManager->Shutdown();
+    if (m_uiManager) m_uiManager->Shutdown();
     m_display.Shutdown();
     SDL_Quit();
 }
 
-void Engine::Initialize(const EngineConfig &config) {
+void Engine::Initialize(const AppConfig& config) {
     ThreadUtils::SetThreadName("Engine");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[Engine] SDL Init Failed: %s", SDL_GetError());
@@ -42,27 +42,29 @@ void Engine::Initialize(const EngineConfig &config) {
     }
 
     Rendering::DisplayConfig dispConfig;
-    dispConfig.width = config.window_width;
-    dispConfig.height = config.window_height;
+    dispConfig.width = config.windowWidth;
+    dispConfig.height = config.windowHeight;
     dispConfig.fullscreen = config.fullscreen;
     if (!m_display.Init(dispConfig)) {
         return;
     }
 
     m_interactionBridge = std::make_unique<InteractionBridge>();
+    m_haClient = std::make_unique<HomeAssistantClient>(config.homeAssistant);
 
     m_uiManager = std::make_shared<Rendering::SpatialUIManager>();
     m_uiManager->Init(m_display.GetWindow(), m_display.GetContext());
 
     m_actionButton = std::make_unique<Drivers::GpioButton>(17);
 
-    m_perception = std::make_unique<Perception::PerceptionService>(m_state);
+    m_perception = std::make_unique<Perception::PerceptionService>(m_state, config.cameraCalib);
     m_perception->Start();
 
-    m_handTracker = std::make_unique<Perception::HandTracker>(m_state);
+    m_handTracker = std::make_unique<Perception::HandTracker>(m_state, config.cameraCalib);
     m_handTracker->Start();
 
-    m_arCamera.Init(m_state);
+    m_arCamera.Init(m_state, config.displayCalib, config.ergonomicTrim, static_cast<float>(config.windowWidth),
+                    static_cast<float>(config.windowHeight));
 
     // Initialize test windows
     auto demoCube = std::make_unique<UI::DemoCubeWindow>();
@@ -77,21 +79,11 @@ void Engine::Initialize(const EngineConfig &config) {
     handTrackingWindow->setLockMode(UI::LockMode::World);
     m_windows.push_back(std::move(handTrackingWindow));
 
-    // HA net  helper
-    auto sendHACommand = [](const std::string &domain, const std::string &service, const std::string &payload) {
-        std::string cmd =
-            "curl -s -X POST -H \"Authorization: Bearer "
-            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-            "eyJpc3MiOiJlZGZiYTIwZTRjNzE0YTJlYjA5OTZhZjEzZjE3ZWZlNCIsImlhdCI6MTc3NDM3ODg1MywiZXhwIjoyMDg5NzM4ODUzfQ."
-            "31FASpq6T-XAGma7vfJQXjdeHu3rJqFhFYy6Fyh7N80\" "
-            "-H \"Content-Type: application/json\" "
-            "-d '" +
-            payload +
-            "' "
-            "http://192.168.12.100:8123/api/services/" +
-            domain + "/" + service + " > /dev/null 2>&1 &";
-        system(cmd.c_str());
-        SDL_Log("[Home Assistant] Sent: %s.%s", domain.c_str(), service.c_str());
+    // Home Assistant helper
+    auto sendHACommand = [this](const std::string& domain, const std::string& service, const std::string& payload) {
+        if (m_haClient) {
+            m_haClient->CallService(domain, service, payload);
+        }
     };
     // 1. info
     auto infoPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "Telemetry", 600, 400);
@@ -100,7 +92,8 @@ void Engine::Initialize(const EngineConfig &config) {
     infoPanel->setLockMode(UI::LockMode::World);
 
     auto telemetryWidget = std::make_shared<UI::DynamicTextWidget>([this]() {
-        double fps = 1.0 / m_state->frameTime.load();
+        double dt = m_state->frameTime.load();
+        double fps = (dt > 0.0) ? (1.0 / dt) : 0.0;
         uint64_t latency = m_state->inferenceLatency.load();
         bool pinch = m_state->isPinching.load();
 
@@ -139,10 +132,13 @@ void Engine::Initialize(const EngineConfig &config) {
     lampPanel->transform.rotation = glm::angleAxis(glm::radians(-45.0f), glm::vec3(0, 1, 0));
     lampPanel->setLockMode(UI::LockMode::World);
 
-    auto lampButton = std::make_shared<UI::ButtonWidget>("Toggle", [sendHACommand]() {
-        sendHACommand("switch", "toggle", "{\"entity_id\": \"switch.desk_lamp\"}");
-        sendHACommand("light", "toggle", "{\"entity_id\": \"light.wled\"}");
-    });
+    auto lampButton = std::make_shared<UI::ButtonWidget>(
+        "Toggle",
+        [sendHACommand]() {
+            sendHACommand("switch", "toggle", "{\"entity_id\": \"switch.desk_lamp\"}");
+            sendHACommand("light", "toggle", "{\"entity_id\": \"light.wled\"}");
+        },
+        "Lamp");
 
     lampPanel->AddWidget(lampButton);
     lampPanel->Init();
@@ -236,7 +232,7 @@ void Engine::Update(double dt) {
 
     m_arCamera.Update();
 
-    for (auto &window : m_windows) {
+    for (auto& window : m_windows) {
         window->Update(static_cast<float>(dt));
     }
 }
@@ -255,7 +251,7 @@ void Engine::Render() {
     m_display.BeginFrame();
 
     uint64_t t1 = SDL_GetPerformanceCounter();
-    for (auto &window : m_windows) {
+    for (auto& window : m_windows) {
         if (!window->isVisible()) continue;
         switch (window->getLockMode()) {
             case UI::LockMode::World:

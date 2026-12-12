@@ -48,7 +48,10 @@ bool DisplayManager::Init(const DisplayConfig& config) {
 
     SDL_GL_SetSwapInterval(0);
 
-    SDL_Log("[Display Manager] OpenGL Display Initialized: %dx%d", config.width, config.height);
+    m_width = config.width;
+    m_height = config.height;
+
+    SDL_Log("[Display Manager] OpenGL Display Initialized: %dx%d", m_width, m_height);
     return true;
 }
 
@@ -64,7 +67,7 @@ void DisplayManager::Shutdown() {
 }
 
 void DisplayManager::BeginFrame() {
-    glViewport(0, 0, 240, 240);
+    glViewport(0, 0, m_width, m_height);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);

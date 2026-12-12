@@ -10,7 +10,7 @@ HandTrackingWindow::HandTrackingWindow(std::shared_ptr<Core::SharedState> state)
 HandTrackingWindow::~HandTrackingWindow() { HandTrackingWindow::Destroy(); }
 
 void HandTrackingWindow::Init() {
-    const char *vertexShaderSource = R"(
+    const char* vertexShaderSource = R"(
         #version 300 es
         layout (location = 0) in vec3 aPos;
         uniform mat4 u_MVP;
@@ -21,7 +21,7 @@ void HandTrackingWindow::Init() {
         }
     )";
 
-    const char *fragmentShaderSource = R"(
+    const char* fragmentShaderSource = R"(
         #version 300 es
         precision mediump float;
         uniform vec4 u_Color;
@@ -31,7 +31,7 @@ void HandTrackingWindow::Init() {
         }
     )";
 
-    auto checkShader = [](GLuint shader, const std::string &type) {
+    auto checkShader = [](GLuint shader, const std::string& type) {
         GLint success;
         glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
         if (!success) {
@@ -84,13 +84,14 @@ void HandTrackingWindow::Init() {
 
     glBindVertexArray(m_VAO);
     glBindBuffer(GL_ARRAY_BUFFER, m_VBO);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
     glEnableVertexAttribArray(0);
     glBindVertexArray(0);
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[HandTrackingWindow] HandTrackingWindow Initialized!");
 }
 
 void HandTrackingWindow::Update(float deltaTime) {
+    (void)deltaTime;
     transform.position = glm::vec3(0.0f);
     transform.rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
     transform.scale = glm::vec3(1.0f);
@@ -121,7 +122,7 @@ void HandTrackingWindow::Update(float deltaTime) {
     }
 }
 
-void HandTrackingWindow::Render(const glm::mat4 &viewProjectionMatrix) {
+void HandTrackingWindow::Render(const glm::mat4& viewProjectionMatrix) {
     if (!m_isVisible) return;
     if (m_lineVertices.empty() && m_pointVertices.empty()) return;
 
@@ -168,6 +169,10 @@ void HandTrackingWindow::Destroy() {
     if (m_VBO) {
         glDeleteBuffers(1, &m_VBO);
         m_VBO = 0;
+    }
+    if (m_shaderProgram) {
+        glDeleteProgram(m_shaderProgram);
+        m_shaderProgram = 0;
     }
 }
 }  // namespace UI

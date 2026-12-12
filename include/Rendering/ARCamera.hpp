@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include "Core/AppConfig.hpp"
 #include "Core/SharedState.hpp"
 
 namespace Rendering {
@@ -12,7 +13,10 @@ class ARCamera {
     ARCamera();
     ~ARCamera() = default;
 
-    void Init(const std::shared_ptr<Core::SharedState>& state);
+    void Init(const std::shared_ptr<Core::SharedState>& state,
+              const Core::DisplayCalibration& dispCalib = Core::DisplayCalibration{},
+              const Core::ErgonomicTrim& trim = Core::ErgonomicTrim{}, float screenWidth = 240.0f,
+              float screenHeight = 240.0f);
 
     void Update();
 
@@ -28,6 +32,10 @@ class ARCamera {
 
    private:
     std::shared_ptr<Core::SharedState> m_state;
+    Core::DisplayCalibration m_dispCalib;
+    Core::ErgonomicTrim m_trim;
+    float m_screenWidth = 240.0f;
+    float m_screenHeight = 240.0f;
 
     glm::mat4 m_projectionMatrix;
 
@@ -39,27 +47,7 @@ class ARCamera {
 
     glm::quat m_processedRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 
-    // Calibration constants
-    const float disp_fx = 683.0f;
-    const float disp_fy = 642.0f;
-    const float disp_cx = 112.0f;
-    const float disp_cy = 33.0f;
-
-    const float screenWidth = 240.0f;
-    const float screenHeight = 240.0f;
-
-    const float nearClip = 0.01f;
-    const float farClip = 100.0f;
-
-    // Camera to eye offset
-    const glm::vec3 eyeOffset = glm::vec3(-0.0554f, -0.0092f, 0.0580f);
-
-    // Pitch offset
-    const float imuMountPitchOffset = -45.0f;
-    const float cameraPitchOffset = -10.0f;
-
     // Zeroing state
-    bool m_isZeroed = false;
     glm::quat m_tareRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 };
 

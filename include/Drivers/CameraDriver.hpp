@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "Core/AppConfig.hpp"
 #include "Core/SharedState.hpp"
 #include "Utils/LensDistortion.hpp"
 
@@ -12,7 +13,7 @@ namespace Drivers {
 
 class CameraDriver {
    public:
-    CameraDriver(std::shared_ptr<Core::SharedState> state);
+    CameraDriver(std::shared_ptr<Core::SharedState> state, Core::CameraCalibration calib = Core::CameraCalibration{});
     ~CameraDriver();
 
     bool Init();
@@ -36,6 +37,7 @@ class CameraDriver {
     std::map<int, size_t> m_bufferSizes;
 
     // UnDistort
+    Core::CameraCalibration m_cameraCalib;
     Utils::LensDistortion m_lensDistortion;
 };
 

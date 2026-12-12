@@ -1,6 +1,10 @@
 scripts/deploy.sh
+hud.conf
+PLAN.md
 
 build-pi
+build-desktop
 cmake-build-debug-rpi5
+cmake-build-release-rpi5
 
 .idea

@@ -3,6 +3,7 @@
 #include <opencv2/opencv.hpp>
 #include <vector>
 
+#include "Core/AppConfig.hpp"
 #include "Core/SharedState.hpp"
 
 namespace Utils {
@@ -12,7 +13,7 @@ class LensDistortion {
 
     ~LensDistortion() = default;
 
-    void Init(int width, int height);
+    void Init(int width, int height, const Core::CameraCalibration& calib = Core::CameraCalibration{});
 
     // Undistort frame in-place
     void UndistortFrame(std::shared_ptr<Core::CameraFrame> frame);

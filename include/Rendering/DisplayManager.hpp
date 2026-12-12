@@ -27,8 +27,9 @@ class DisplayManager {
 
    private:
     SDL_Window* m_window = nullptr;
-
     SDL_GLContext m_glContext = nullptr;
+    int m_width = 240;
+    int m_height = 240;
 };
 
 }  // namespace Rendering

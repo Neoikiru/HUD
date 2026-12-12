@@ -2,9 +2,12 @@
 
 #include <imgui.h>
 
+#include <cfloat>
+#include <limits>
+
 namespace Core {
 bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
-                               const std::vector<std::unique_ptr<UI::SpatialWindow> > &windows) {
+                               const std::vector<std::unique_ptr<UI::SpatialWindow> >& windows) {
     glm::vec3 headPos;
     glm::vec3 fingerTipPos;
     bool isPointerActive = false;
@@ -23,16 +26,31 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
         headPos = state->slamPosition;
     }
 
-    if (!isPointerActive) return false;
+    ImGuiIO& io = ImGui::GetIO();
 
-    ImGuiIO &io = ImGui::GetIO();
+    if (!isPointerActive) {
+        io.AddMouseButtonEvent(0, false);
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        return false;
+    }
 
     glm::vec3 rayOrigin = headPos;
-    glm::vec3 rayDir = glm::normalize(fingerTipPos - headPos);
+    glm::vec3 rayVec = fingerTipPos - headPos;
+    if (glm::dot(rayVec, rayVec) < 1e-8f) {
+        io.AddMouseButtonEvent(0, false);
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        return false;
+    }
+    glm::vec3 rayDir = glm::normalize(rayVec);
 
-    // Check for window hits
-    for (const auto &windowPtr : windows) {
-        auto *panel = dynamic_cast<UI::SpatialPanel *>(windowPtr.get());
+    float closestT = std::numeric_limits<float>::max();
+    bool hasHit = false;
+    float bestPixelX = 0.0f;
+    float bestPixelY = 0.0f;
+
+    // Check for closest window hit
+    for (const auto& windowPtr : windows) {
+        auto* panel = dynamic_cast<UI::SpatialPanel*>(windowPtr.get());
         if (!panel || !panel->isVisible()) continue;
 
         glm::vec3 planeCenter = panel->transform.position;
@@ -49,7 +67,7 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
         glm::vec3 p0l0 = planeCenter - rayOrigin;
         float t = glm::dot(p0l0, planeNormal) / denominator;
 
-        if (t > 0.0f) {
+        if (t > 0.0f && t < closestT) {
             glm::vec3 hitPoint3D = rayOrigin + (rayDir * t);
 
             // Transform hit point to local space
@@ -66,19 +84,22 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
                 ImVec2 panelSize = panel->GetPanelSize();
 
                 // Convert to ImGui pixels
-                float pixelX = atlasPos.x + ((localX + 1.0f) * 0.5f) * panelSize.x;
-                float pixelY = atlasPos.y + ((1.0f - localY) * 0.5f) * panelSize.y;
-
-                // Inject mouse position
-                io.AddMousePosEvent(pixelX, pixelY);
-
-                io.AddMouseButtonEvent(0, isPinching);
-
-                return true;
+                bestPixelX = atlasPos.x + ((localX + 1.0f) * 0.5f) * panelSize.x;
+                bestPixelY = atlasPos.y + ((1.0f - localY) * 0.5f) * panelSize.y;
+                closestT = t;
+                hasHit = true;
             }
         }
     }
 
+    if (hasHit) {
+        io.AddMousePosEvent(bestPixelX, bestPixelY);
+        io.AddMouseButtonEvent(0, isPinching);
+        return true;
+    }
+
+    io.AddMouseButtonEvent(0, false);
+    io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
     return false;
 }
 }  // namespace Core

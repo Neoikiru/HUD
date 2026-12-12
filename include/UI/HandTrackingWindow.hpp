@@ -18,7 +18,7 @@ class HandTrackingWindow : public SpatialWindow {
 
     void Update(float deltaTime) override;
 
-    void Render(const glm::mat4 &viewProjectionMatrix) override;
+    void Render(const glm::mat4& viewProjectionMatrix) override;
 
     void Destroy() override;
 
@@ -30,7 +30,7 @@ class HandTrackingWindow : public SpatialWindow {
     // Vertices for 21 joints
     std::vector<glm::vec3> m_pointVertices;
     // Uniform for point thickness
-    GLuint m_pointSizeLoc = -1;
+    GLint m_pointSizeLoc = -1;
 
     GLuint m_VAO = 0;
     GLuint m_VBO = 0;

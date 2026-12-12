@@ -13,7 +13,7 @@ class DemoCubeWindow : public SpatialWindow {
 
     void Update(float deltaTime) override;
 
-    void Render(const glm::mat4 &viewProjectionMatrix) override;
+    void Render(const glm::mat4& viewProjectionMatrix) override;
 
     void Destroy() override;
 

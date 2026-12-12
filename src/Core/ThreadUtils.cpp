@@ -8,7 +8,7 @@
 
 namespace Core {
 namespace ThreadUtils {
-void SetThreadName(const std::string &name) {
+void SetThreadName(const std::string& name) {
     // Name limit 15 chars
     pthread_setname_np(pthread_self(), name.substr(0, 15).c_str());
 }

@@ -11,6 +11,8 @@
 namespace Core {
 
 static void CustomLogCallback(void* userdata, int category, SDL_LogPriority priority, const char* message) {
+    (void)userdata;
+    (void)category;
     // Get Wall-Clock Time
     auto now = std::chrono::system_clock::now();
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;

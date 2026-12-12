@@ -1,5 +1,8 @@
 #pragma once
+#include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -7,9 +10,9 @@
 #include <mutex>
 #include <vector>
 
-#include "Perception/HandTracking/hand.h"
-
 namespace Core {
+
+inline constexpr size_t kHandLandmarkCount = 21;
 
 struct CameraFrame {
     std::shared_ptr<std::vector<uint8_t>> data;
@@ -46,7 +49,8 @@ struct SharedState {
 
     // Hand tracking data
     std::mutex handMutex;
-    std::vector<PalmObject> objects;
+    std::array<glm::vec3, kHandLandmarkCount> worldSkeleton{};
+    bool hasSkeleton = false;
     std::atomic<uint64_t> inferenceLatency = 0;
     std::atomic<bool> isPinching{false};
 

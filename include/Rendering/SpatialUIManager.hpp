@@ -5,6 +5,8 @@
 
 #include <glm/glm.hpp>
 
+#include "Rendering/AtlasAllocator.hpp"
+
 namespace Rendering {
 struct AtlasSlot {
     int id;
@@ -18,7 +20,7 @@ class SpatialUIManager {
 
     ~SpatialUIManager();
 
-    bool Init(SDL_Window *window, SDL_GLContext glContext);
+    bool Init(SDL_Window* window, SDL_GLContext glContext);
 
     void Shutdown();
 
@@ -29,17 +31,18 @@ class SpatialUIManager {
     ImVec2 AllocateAtlasSpace(int width, int height);
 
     unsigned int GetAtlasTextureID() const { return m_atlasTexture; }
-    int GetAtlasSize() const { return m_atlasSize; }
+    int GetAtlasSize() const { return m_allocator.GetAtlasSize(); }
+    unsigned int GetPanelShaderProgram() const { return m_panelShaderProgram; }
+    int GetPanelMvpLocation() const { return m_panelMvpLoc; }
 
    private:
     unsigned int m_FBO = 0;
     unsigned int m_atlasTexture = 0;
-    int m_atlasSize;
-
-    int m_currentX = 0;
-    int m_currentY = 0;
-    int m_rowHeight = 0;
+    unsigned int m_panelShaderProgram = 0;
+    int m_panelMvpLoc = -1;
+    AtlasAllocator m_allocator;
 
     void SetupAtlasFBO();
+    void CompilePanelShader();
 };
 }  // namespace Rendering

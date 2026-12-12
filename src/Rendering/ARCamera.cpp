@@ -7,29 +7,37 @@
 namespace Rendering {
 ARCamera::ARCamera() : m_projectionMatrix(1.0f), m_worldMVP(1.0f), m_bodyMVP(1.0f), m_hudMVP(1.0f) {}
 
-void ARCamera::Init(const std::shared_ptr<Core::SharedState> &state) {
+void ARCamera::Init(const std::shared_ptr<Core::SharedState>& state, const Core::DisplayCalibration& dispCalib,
+                    const Core::ErgonomicTrim& trim, float screenWidth, float screenHeight) {
     m_state = state;
+    m_dispCalib = dispCalib;
+    m_trim = trim;
+    m_screenWidth = screenWidth;
+    m_screenHeight = screenHeight;
 
     // ArUco optical calibration
     m_projectionMatrix = glm::mat4(0.0f);
 
     // Focal length
-    m_projectionMatrix[0][0] = (2.0f * disp_fx) / screenWidth;
-    m_projectionMatrix[1][1] = (2.0f * disp_fy) / screenHeight;
+    m_projectionMatrix[0][0] = (2.0f * m_dispCalib.fx) / m_screenWidth;
+    m_projectionMatrix[1][1] = (2.0f * m_dispCalib.fy) / m_screenHeight;
 
     // Principal point
-    m_projectionMatrix[2][0] = 1.0f - (2.0f * disp_cx) / screenWidth;
-    m_projectionMatrix[2][1] = (2.0f * disp_cy) / screenHeight - 1.0f;
+    m_projectionMatrix[2][0] = 1.0f - (2.0f * m_dispCalib.cx) / m_screenWidth;
+    m_projectionMatrix[2][1] = (2.0f * m_dispCalib.cy) / m_screenHeight - 1.0f;
 
     // Depth clipping
-    m_projectionMatrix[2][2] = -(farClip + nearClip) / (farClip - nearClip);
+    m_projectionMatrix[2][2] =
+        -(m_dispCalib.farClip + m_dispCalib.nearClip) / (m_dispCalib.farClip - m_dispCalib.nearClip);
     m_projectionMatrix[2][3] = -1.0f;
-    m_projectionMatrix[3][2] = -(2.0f * farClip * nearClip) / (farClip - nearClip);
+    m_projectionMatrix[3][2] =
+        -(2.0f * m_dispCalib.farClip * m_dispCalib.nearClip) / (m_dispCalib.farClip - m_dispCalib.nearClip);
 
     SDL_Log("[ArCamera] Loaded ArUco-Calibrated Projection Matrix!");
 
     // Set safe defaults
-    glm::mat4 displayFix = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    glm::mat4 displayFix =
+        glm::rotate(glm::mat4(1.0f), glm::radians(m_dispCalib.displayRotationDeg), glm::vec3(0.0f, 0.0f, 1.0f));
     glm::mat4 defaultView = displayFix * glm::mat4(1.0f);
 
     m_worldMVP = m_projectionMatrix * defaultView;
@@ -76,12 +84,9 @@ void ARCamera::Update() {
     glm::quat hardwareImu = glm::quat_cast(rotMat);
 
     // Face-fit trim
-    float trimYaw = 0.0f;
-    float trimPitch = 0.0f;
-    float trimRoll = 0.0f;
-    glm::quat faceFit = glm::angleAxis(glm::radians(trimYaw), glm::vec3(0.0f, 1.0f, 0.0f)) *
-                        glm::angleAxis(glm::radians(trimPitch), glm::vec3(1.0f, 0.0f, 0.0f)) *
-                        glm::angleAxis(glm::radians(trimRoll), glm::vec3(0.0f, 0.0f, 1.0f));
+    glm::quat faceFit = glm::angleAxis(glm::radians(m_trim.yawDeg), glm::vec3(0.0f, 1.0f, 0.0f)) *
+                        glm::angleAxis(glm::radians(m_trim.pitchDeg), glm::vec3(1.0f, 0.0f, 0.0f)) *
+                        glm::angleAxis(glm::radians(m_trim.rollDeg), glm::vec3(0.0f, 0.0f, 1.0f));
 
     glm::quat ergonomicImu = hardwareImu * faceFit;
 
@@ -113,7 +118,8 @@ void ARCamera::Update() {
     glm::mat4 hudView = glm::mat4(1.0f);
 
     // Screen fix
-    glm::mat4 displayFix = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    glm::mat4 displayFix =
+        glm::rotate(glm::mat4(1.0f), glm::radians(m_dispCalib.displayRotationDeg), glm::vec3(0.0f, 0.0f, 1.0f));
     glm::mat4 hudOrtho = glm::ortho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
 
     m_worldMVP = m_projectionMatrix * displayFix * worldView;
