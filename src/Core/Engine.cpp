@@ -45,6 +45,8 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     Rendering::DisplayConfig dispConfig;
     dispConfig.width = config.windowWidth;
     dispConfig.height = config.windowHeight;
+    dispConfig.renderWidth = config.renderWidth;
+    dispConfig.renderHeight = config.renderHeight;
     dispConfig.fullscreen = config.fullscreen;
     if (!m_display.Init(dispConfig)) {
         return;
@@ -62,8 +64,9 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
         m_sensorBackend->Start();
     }
 
-    m_arCamera.Init(m_state, config.displayCalib, config.ergonomicTrim, static_cast<float>(config.windowWidth),
-                    static_cast<float>(config.windowHeight));
+    float projWidth = static_cast<float>(config.renderWidth > 0 ? config.renderWidth : config.windowWidth);
+    float projHeight = static_cast<float>(config.renderHeight > 0 ? config.renderHeight : config.windowHeight);
+    m_arCamera.Init(m_state, config.displayCalib, config.ergonomicTrim, projWidth, projHeight);
 
     // Initialize test windows
     auto demoCube = std::make_unique<UI::DemoCubeWindow>();

@@ -43,6 +43,8 @@ struct HomeAssistantConfig {
 struct AppConfig {
     int windowWidth = 240;
     int windowHeight = 240;
+    int renderWidth = 0;  // 0 = match window; >0 = render at native HUD resolution and nearest-blit
+    int renderHeight = 0;
     bool fullscreen = true;
 
     DisplayCalibration displayCalib;
