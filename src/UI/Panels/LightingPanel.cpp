@@ -13,9 +13,9 @@ class LightingPanel : public SpatialPanel {
 
     LightingPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, const PanelContext& ctx)
         : SpatialPanel(std::move(uiManager), "Lighting", 520, 360), m_ha(ctx.haClient) {
-        transform.position = glm::vec3(0.85f, -0.05f, -1.25f);
+        transform.position = glm::vec3(0.55f, -0.05f, -1.30f);
         transform.scale = glm::vec3(0.30f, 0.21f, 1.0f);
-        transform.rotation = glm::angleAxis(glm::radians(-30.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        transform.rotation = glm::angleAxis(glm::radians(-22.0f), glm::vec3(0.0f, 1.0f, 0.0f));
         setLockMode(LockMode::World);
 
         AddHeader("Lighting");

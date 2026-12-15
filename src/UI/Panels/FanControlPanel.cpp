@@ -13,9 +13,9 @@ class FanControlPanel : public SpatialPanel {
 
     FanControlPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, const PanelContext& ctx)
         : SpatialPanel(std::move(uiManager), "Fan Control", 560, 420), m_ha(ctx.haClient) {
-        transform.position = glm::vec3(-0.85f, -0.05f, -1.25f);
+        transform.position = glm::vec3(0.15f, -0.05f, -1.35f);
         transform.scale = glm::vec3(0.32f, 0.24f, 1.0f);
-        transform.rotation = glm::angleAxis(glm::radians(30.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        transform.rotation = glm::angleAxis(glm::radians(-10.0f), glm::vec3(0.0f, 1.0f, 0.0f));
         setLockMode(LockMode::World);
 
         AddHeader("Climate Control");

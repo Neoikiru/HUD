@@ -87,26 +87,26 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     m_panelContext.panelManager = m_panelManager.get();
 
     // 1. Default Head-locked compact HUD status strip (glued to top of display)
-    m_panelManager->Build("HUD Status", 480, 90)
+    m_panelManager->Build("HUD Status", 340, 64)
         .Lock(UI::LockMode::Head)
-        .At(glm::vec3(0.0f, 0.82f, 0.0f))
-        .Scale(glm::vec3(0.85f, 0.14f, 1.0f))
+        .At(glm::vec3(0.0f, 0.84f, 0.0f))
+        .Scale(glm::vec3(0.95f, 0.14f, 1.0f))
         .AddDynamicText([this]() {
             double dt = m_state->frameTime.load();
             int fps = (dt > 0.0) ? static_cast<int>(1.0 / dt) : 0;
             size_t count = m_panelManager ? m_panelManager->GetActiveCount() : 0;
             bool pinch = m_state->isPinching.load();
-            return "HUD | " + std::to_string(fps) + " FPS | Panels: " + std::to_string(count) +
-                   (pinch ? " | [PINCH]" : "");
+            return std::to_string(fps) + " FPS  P:" + std::to_string(count) + (pinch ? " [PINCH]" : "");
         })
         .Spawn("hud_status");
 
-    // 2. Default Body-locked collapsible Launcher Panel (auto-populated from PanelRegistry)
-    auto launcherBuilder = m_panelManager->Build("HUD Launcher", 520, 480);
+    // 2. Default Body-locked collapsible Launcher Panel positioned off to the left
+    auto launcherBuilder = m_panelManager->Build("HUD Launcher", 420, 480);
     launcherBuilder.Lock(UI::LockMode::Body)
-        .At(glm::vec3(0.0f, -0.22f, -1.25f))
-        .Scale(glm::vec3(0.32f, 0.28f, 1.0f))
-        .AddHeader("HUD Launcher");
+        .At(glm::vec3(-0.48f, -0.05f, -1.25f))
+        .Rotate(glm::angleAxis(glm::radians(22.0f), glm::vec3(0.0f, 1.0f, 0.0f)))
+        .Scale(glm::vec3(0.24f, 0.28f, 1.0f))
+        .AddHeader("Launcher");
 
     auto groupedPanels = UI::PanelRegistry::Instance().GetByCategory();
     bool expandFirst = true;
@@ -159,7 +159,13 @@ void Engine::Run() {
 void Engine::HandleInput() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        ImGui_ImplSDL3_ProcessEvent(&event);
+        // InteractionBridge is the sole source of ImGui pointer/pinch events (mapped to 2048x2048 Atlas).
+        // Do not let SDL3 inject raw OS window mouse coordinates/clicks into ImGui.
+        bool isMouseEvent = (event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                             event.type == SDL_EVENT_MOUSE_BUTTON_UP || event.type == SDL_EVENT_MOUSE_WHEEL);
+        if (!isMouseEvent) {
+            ImGui_ImplSDL3_ProcessEvent(&event);
+        }
         if (m_actionButton) m_actionButton->ProcessEvent(event);
         if (m_sensorBackend) m_sensorBackend->ProcessEvent(event);
         if (event.type == SDL_EVENT_QUIT) m_isRunning = false;
