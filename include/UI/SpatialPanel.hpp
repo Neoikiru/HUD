@@ -33,6 +33,7 @@ class SpatialPanel : public SpatialObject {
     std::string m_panelName;
 
     // UI sizing
+    uint32_t m_atlasHandle = Rendering::kInvalidAtlasHandle;
     ImVec2 m_atlasPos;
     ImVec2 m_panelSize;
 

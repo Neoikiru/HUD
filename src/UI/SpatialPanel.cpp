@@ -9,7 +9,9 @@ SpatialPanel::SpatialPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManage
     m_panelSize = ImVec2((float)pixelWidth, (float)pixelHeight);
 
     // Claim space on Master Atlas
-    m_atlasPos = m_uiManager->AllocateAtlasSpace(pixelWidth, pixelHeight);
+    Rendering::AtlasRect slot = m_uiManager->AllocateAtlasSlot(pixelWidth, pixelHeight);
+    m_atlasHandle = slot.handle;
+    m_atlasPos = ImVec2(static_cast<float>(slot.x), static_cast<float>(slot.y));
 }
 
 void SpatialPanel::Init() { BuildQuad(); }
@@ -140,6 +142,10 @@ void SpatialPanel::Destroy() {
     if (m_EBO) {
         glDeleteBuffers(1, &m_EBO);
         m_EBO = 0;
+    }
+    if (m_uiManager && m_atlasHandle != Rendering::kInvalidAtlasHandle) {
+        m_uiManager->FreeAtlasSlot(m_atlasHandle);
+        m_atlasHandle = Rendering::kInvalidAtlasHandle;
     }
 }
 }  // namespace UI

@@ -28,6 +28,8 @@ class SpatialUIManager {
 
     void EndFrame();
 
+    AtlasRect AllocateAtlasSlot(int width, int height);
+    void FreeAtlasSlot(uint32_t handle);
     ImVec2 AllocateAtlasSpace(int width, int height);
 
     unsigned int GetAtlasTextureID() const { return m_atlasTexture; }

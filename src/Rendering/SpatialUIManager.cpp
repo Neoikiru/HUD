@@ -132,13 +132,24 @@ void SpatialUIManager::SetupAtlasFBO() {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-ImVec2 SpatialUIManager::AllocateAtlasSpace(int width, int height) {
+AtlasRect SpatialUIManager::AllocateAtlasSlot(int width, int height) {
     auto rect = m_allocator.Allocate(width, height);
     if (!rect.has_value()) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[SpatialUIManager] FATAL: Out of space on the UI Atlas!");
-        return ImVec2(0, 0);
+        return AtlasRect{};
     }
-    return ImVec2(static_cast<float>(rect->x), static_cast<float>(rect->y));
+    return *rect;
+}
+
+void SpatialUIManager::FreeAtlasSlot(uint32_t handle) {
+    if (handle != kInvalidAtlasHandle) {
+        m_allocator.Free(handle);
+    }
+}
+
+ImVec2 SpatialUIManager::AllocateAtlasSpace(int width, int height) {
+    AtlasRect rect = AllocateAtlasSlot(width, height);
+    return ImVec2(static_cast<float>(rect.x), static_cast<float>(rect.y));
 }
 
 void SpatialUIManager::BeginFrame() {
