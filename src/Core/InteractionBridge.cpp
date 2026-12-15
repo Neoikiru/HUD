@@ -6,8 +6,11 @@
 #include <limits>
 
 namespace Core {
-bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
-                               const std::vector<std::unique_ptr<UI::SpatialObject>>& objects) {
+
+namespace {
+
+template <typename PtrVec>
+bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items) {
     glm::vec3 headPos;
     glm::vec3 fingerTipPos;
     bool isPointerActive = false;
@@ -49,8 +52,8 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
     float bestPixelY = 0.0f;
 
     // Check for closest panel hit (supports World and Body lock modes)
-    for (const auto& objPtr : objects) {
-        auto* panel = dynamic_cast<UI::SpatialPanel*>(objPtr.get());
+    for (const auto& itemPtr : items) {
+        auto* panel = dynamic_cast<UI::SpatialPanel*>(itemPtr.get());
         if (!panel || !panel->isVisible()) continue;
 
         UI::LockMode lockMode = panel->getLockMode();
@@ -107,4 +110,17 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
     io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
     return false;
 }
+
+}  // namespace
+
+bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
+                               const std::vector<std::unique_ptr<UI::SpatialObject>>& objects) {
+    return UpdateImpl(std::move(state), objects);
+}
+
+bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
+                               const std::vector<std::unique_ptr<UI::SpatialPanel>>& panels) {
+    return UpdateImpl(std::move(state), panels);
+}
+
 }  // namespace Core

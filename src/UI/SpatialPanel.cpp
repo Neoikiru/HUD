@@ -2,6 +2,8 @@
 
 #include <imgui.h>
 
+#include "UI/PanelManager.hpp"
+
 namespace UI {
 SpatialPanel::SpatialPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, std::string panelName,
                            int pixelWidth, int pixelHeight)
@@ -74,7 +76,10 @@ void SpatialPanel::Update(float deltaTime) {
     ImGui::SetNextWindowPos(m_atlasPos, ImGuiCond_Always);
     ImGui::SetNextWindowSize(m_panelSize, ImGuiCond_Always);
 
-    if (ImGui::Begin(m_panelName.c_str(), nullptr, flags)) {
+    std::string imguiWindowId =
+        (m_panelId != kInvalidPanelId) ? (m_panelName + "##panel_" + std::to_string(m_panelId)) : m_panelName;
+
+    if (ImGui::Begin(imguiWindowId.c_str(), nullptr, flags)) {
         // Tell every attached widget to render itself
         for (auto& widget : m_widgets) {
             if (widget->isVisible) {
@@ -146,6 +151,16 @@ void SpatialPanel::Destroy() {
     if (m_uiManager && m_atlasHandle != Rendering::kInvalidAtlasHandle) {
         m_uiManager->FreeAtlasSlot(m_atlasHandle);
         m_atlasHandle = Rendering::kInvalidAtlasHandle;
+    }
+}
+
+void SpatialPanel::AddCloseButton(const std::string& label) {
+    AddButton(label, [this]() { RequestClose(); });
+}
+
+void SpatialPanel::RequestClose() {
+    if (m_ownerManager && m_panelId != kInvalidPanelId) {
+        m_ownerManager->Destroy(m_panelId);
     }
 }
 }  // namespace UI

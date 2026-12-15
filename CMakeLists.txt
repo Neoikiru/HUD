@@ -104,6 +104,7 @@ add_library(hud_core STATIC
 
     src/UI/DemoCube.cpp
     src/UI/HandVisualizer.cpp
+    src/UI/PanelManager.cpp
     src/UI/SpatialPanel.cpp
 
     src/Utils/OneEuroFilter.cpp

@@ -7,6 +7,7 @@ add_executable(hud_unit_tests
     test_desktop_sim.cpp
     test_filters_and_pinch.cpp
     test_interaction_bridge.cpp
+    test_panel_manager.cpp
 )
 
 target_link_libraries(hud_unit_tests PRIVATE
