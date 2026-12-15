@@ -1,4 +1,5 @@
 scripts/deploy.sh
+scripts/scratch/
 hud.conf
 PLAN.md
 
