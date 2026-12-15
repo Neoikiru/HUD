@@ -1,15 +1,15 @@
-#include "UI/HandTrackingWindow.hpp"
+#include "UI/HandVisualizer.hpp"
 
 #include <SDL3/SDL_log.h>
 
 #include <utility>
 
 namespace UI {
-HandTrackingWindow::HandTrackingWindow(std::shared_ptr<Core::SharedState> state) : m_state(std::move(state)) {}
+HandVisualizer::HandVisualizer(std::shared_ptr<Core::SharedState> state) : m_state(std::move(state)) {}
 
-HandTrackingWindow::~HandTrackingWindow() { HandTrackingWindow::Destroy(); }
+HandVisualizer::~HandVisualizer() { HandVisualizer::Destroy(); }
 
-void HandTrackingWindow::Init() {
+void HandVisualizer::Init() {
     const char* vertexShaderSource = R"(
         #version 300 es
         layout (location = 0) in vec3 aPos;
@@ -37,7 +37,7 @@ void HandTrackingWindow::Init() {
         if (!success) {
             char infoLog[1024];
             glGetShaderInfoLog(shader, 1024, NULL, infoLog);
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[HandTrackingWindow] Shader Compilation Error (%s):\n%s",
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[HandVisualizer] Shader Compilation Error (%s):\n%s",
                          type.c_str(), infoLog);
         }
     };
@@ -62,7 +62,7 @@ void HandTrackingWindow::Init() {
     if (!success) {
         char infoLog[1024];
         glGetProgramInfoLog(m_shaderProgram, 1024, NULL, infoLog);
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[HandTrackingWindow] Shader Program Link Error:\n%s", infoLog);
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "[HandVisualizer] Shader Program Link Error:\n%s", infoLog);
     }
 
     glDeleteShader(vertexShader);
@@ -73,10 +73,9 @@ void HandTrackingWindow::Init() {
     m_pointSizeLoc = glGetUniformLocation(m_shaderProgram, "u_PointSize");
 
     if (m_mvpLoc == -1 || m_colorLoc == -1 || m_pointSizeLoc == -1) {
-        SDL_LogError(
-            SDL_LOG_CATEGORY_APPLICATION,
-            "[HandTrackingWindow] Failed to find uniform locations in HandTrackingWindow! MVP:%d Color:%d PointSize:%d",
-            m_mvpLoc, m_colorLoc, m_pointSizeLoc);
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "[HandVisualizer] Failed to find uniform locations! MVP:%d Color:%d PointSize:%d", m_mvpLoc,
+                     m_colorLoc, m_pointSizeLoc);
     }
 
     glGenVertexArrays(1, &m_VAO);
@@ -87,10 +86,10 @@ void HandTrackingWindow::Init() {
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
     glEnableVertexAttribArray(0);
     glBindVertexArray(0);
-    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[HandTrackingWindow] HandTrackingWindow Initialized!");
+    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "[HandVisualizer] Initialized!");
 }
 
-void HandTrackingWindow::Update(float deltaTime) {
+void HandVisualizer::Update(float deltaTime) {
     (void)deltaTime;
     transform.position = glm::vec3(0.0f);
     transform.rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
@@ -122,7 +121,7 @@ void HandTrackingWindow::Update(float deltaTime) {
     }
 }
 
-void HandTrackingWindow::Render(const glm::mat4& viewProjectionMatrix) {
+void HandVisualizer::Render(const glm::mat4& viewProjectionMatrix) {
     if (!m_isVisible) return;
     if (m_lineVertices.empty() && m_pointVertices.empty()) return;
 
@@ -161,7 +160,7 @@ void HandTrackingWindow::Render(const glm::mat4& viewProjectionMatrix) {
     glEnable(GL_DEPTH_TEST);
 }
 
-void HandTrackingWindow::Destroy() {
+void HandVisualizer::Destroy() {
     if (m_VAO) {
         glDeleteVertexArrays(1, &m_VAO);
         m_VAO = 0;

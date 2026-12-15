@@ -5,11 +5,11 @@
 #include <vector>
 
 #include "Rendering/SpatialUIManager.hpp"
-#include "SpatialWindow.hpp"
+#include "UI/SpatialObject.hpp"
 #include "UI/Widgets/IWidget.hpp"
 
 namespace UI {
-class SpatialPanel : public SpatialWindow {
+class SpatialPanel : public SpatialObject {
    public:
     SpatialPanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, std::string panelName, int pixelWidth,
                  int pixelHeight);

@@ -7,7 +7,7 @@
 
 namespace Core {
 bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
-                               const std::vector<std::unique_ptr<UI::SpatialWindow> >& windows) {
+                               const std::vector<std::unique_ptr<UI::SpatialObject>>& objects) {
     glm::vec3 headPos;
     glm::vec3 fingerTipPos;
     bool isPointerActive = false;
@@ -48,9 +48,9 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
     float bestPixelX = 0.0f;
     float bestPixelY = 0.0f;
 
-    // Check for closest window hit
-    for (const auto& windowPtr : windows) {
-        auto* panel = dynamic_cast<UI::SpatialPanel*>(windowPtr.get());
+    // Check for closest panel hit
+    for (const auto& objPtr : objects) {
+        auto* panel = dynamic_cast<UI::SpatialPanel*>(objPtr.get());
         if (!panel || !panel->isVisible()) continue;
 
         glm::vec3 planeCenter = panel->transform.position;

@@ -102,8 +102,8 @@ add_library(hud_core STATIC
     src/Rendering/ARCamera.cpp
     src/Rendering/SpatialUIManager.cpp
 
-    src/UI/DemoCubeWindow.cpp
-    src/UI/HandTrackingWindow.cpp
+    src/UI/DemoCube.cpp
+    src/UI/HandVisualizer.cpp
     src/UI/SpatialPanel.cpp
 
     src/Utils/OneEuroFilter.cpp

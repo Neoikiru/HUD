@@ -1,4 +1,4 @@
-#include "UI/DemoCubeWindow.hpp"
+#include "UI/DemoCube.hpp"
 
 #include <SDL3/SDL_log.h>
 #include <glad/glad.h>
@@ -6,7 +6,7 @@
 #include <cmath>
 #include <iostream>
 
-void UI::DemoCubeWindow::Init() {
+void UI::DemoCube::Init() {
     transform.position = glm::vec3(0.0f, 0.3f, -1.5f);
     transform.scale = glm::vec3(0.1f, 0.1f, 0.1f);
 
@@ -70,12 +70,12 @@ void UI::DemoCubeWindow::Init() {
     glBindVertexArray(0);
 }
 
-void UI::DemoCubeWindow::Update(float deltaTime) {
+void UI::DemoCube::Update(float deltaTime) {
     glm::quat spin = glm::angleAxis(glm::radians(45.0f * deltaTime), glm::vec3(0.5f, 1.0f, 0.0f));
     transform.rotation = spin * transform.rotation;
 }
 
-void UI::DemoCubeWindow::Render(const glm::mat4& viewProjectionMatrix) {
+void UI::DemoCube::Render(const glm::mat4& viewProjectionMatrix) {
     if (!m_isVisible) return;
 
     glUseProgram(m_shaderProgram);
@@ -94,7 +94,7 @@ void UI::DemoCubeWindow::Render(const glm::mat4& viewProjectionMatrix) {
     glBindVertexArray(0);
 }
 
-void UI::DemoCubeWindow::Destroy() {
+void UI::DemoCube::Destroy() {
     if (m_VAO) {
         glDeleteVertexArrays(1, &m_VAO);
         m_VAO = 0;
@@ -149,7 +149,7 @@ void CheckShaderError(unsigned int shader, const std::string& type) {
     }
 }
 
-void UI::DemoCubeWindow::CompileShaders() {
+void UI::DemoCube::CompileShaders() {
     const char* vertexShaderSource = R"(
         #version 300 es
         layout (location = 0) in vec3 aPos;

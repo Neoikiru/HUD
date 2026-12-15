@@ -34,7 +34,7 @@ class InteractionBridgeTest : public ::testing::Test {
     ImGuiContext* m_ctx = nullptr;
     std::shared_ptr<Rendering::SpatialUIManager> m_uiManager;
     std::shared_ptr<Core::SharedState> m_state;
-    std::vector<std::unique_ptr<UI::SpatialWindow>> m_windows;
+    std::vector<std::unique_ptr<UI::SpatialObject>> m_windows;
     Core::InteractionBridge m_bridge;
 };
 

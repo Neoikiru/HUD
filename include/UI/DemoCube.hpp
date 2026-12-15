@@ -1,13 +1,13 @@
 #pragma once
 
-#include "SpatialWindow.hpp"
+#include "UI/SpatialObject.hpp"
 
 namespace UI {
-class DemoCubeWindow : public SpatialWindow {
+class DemoCube : public SpatialObject {
    public:
-    DemoCubeWindow() = default;
+    DemoCube() = default;
 
-    ~DemoCubeWindow() override = default;
+    ~DemoCube() override = default;
 
     void Init() override;
 

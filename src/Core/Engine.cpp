@@ -10,8 +10,8 @@
 #include <sstream>
 
 #include "Core/ThreadUtils.hpp"
-#include "UI/DemoCubeWindow.hpp"
-#include "UI/HandTrackingWindow.hpp"
+#include "UI/DemoCube.hpp"
+#include "UI/HandVisualizer.hpp"
 #include "UI/SpatialPanel.hpp"
 #include "UI/Widgets/ButtonWidget.hpp"
 #include "UI/Widgets/DynamicTextWidget.hpp"
@@ -25,8 +25,8 @@ Engine::~Engine() {
     if (m_sensorBackend) m_sensorBackend->Stop();
     if (m_cameraTexture) SDL_DestroyTexture(m_cameraTexture);
 
-    for (auto& window : m_windows) {
-        window->Destroy();
+    for (auto& obj : m_objects) {
+        obj->Destroy();
     }
 
     if (m_uiManager) m_uiManager->Shutdown();
@@ -68,18 +68,18 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     float projHeight = static_cast<float>(config.renderHeight > 0 ? config.renderHeight : config.windowHeight);
     m_arCamera.Init(m_state, config.displayCalib, config.ergonomicTrim, projWidth, projHeight);
 
-    // Initialize test windows
-    auto demoCube = std::make_unique<UI::DemoCubeWindow>();
+    // Initialize scene objects
+    auto demoCube = std::make_unique<UI::DemoCube>();
     demoCube->Init();
     demoCube->setVisible(true);
     demoCube->setLockMode(UI::LockMode::World);
-    m_windows.push_back(std::move(demoCube));
+    m_objects.push_back(std::move(demoCube));
 
-    auto handTrackingWindow = std::make_unique<UI::HandTrackingWindow>(m_state);
-    handTrackingWindow->Init();
-    handTrackingWindow->setVisible(true);
-    handTrackingWindow->setLockMode(UI::LockMode::World);
-    m_windows.push_back(std::move(handTrackingWindow));
+    auto handVisualizer = std::make_unique<UI::HandVisualizer>(m_state);
+    handVisualizer->Init();
+    handVisualizer->setVisible(true);
+    handVisualizer->setLockMode(UI::LockMode::World);
+    m_objects.push_back(std::move(handVisualizer));
 
     // Home Assistant helper
     auto sendHACommand = [this](const std::string& domain, const std::string& service, const std::string& payload) {
@@ -111,7 +111,7 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     infoPanel->AddWidget(telemetryWidget);
     infoPanel->Init();
     infoPanel->setVisible(true);
-    m_windows.push_back(std::move(infoPanel));
+    m_objects.push_back(std::move(infoPanel));
 
     // 2. fan
     auto fanPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "Climate", 700, 500);
@@ -125,7 +125,7 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     fanPanel->AddWidget(fanWidget);
     fanPanel->Init();
     fanPanel->setVisible(true);
-    m_windows.push_back(std::move(fanPanel));
+    m_objects.push_back(std::move(fanPanel));
 
     // 3. lamp
     auto lampPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "Lighting", 500, 300);
@@ -145,7 +145,7 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     lampPanel->AddWidget(lampButton);
     lampPanel->Init();
     lampPanel->setVisible(true);
-    m_windows.push_back(std::move(lampPanel));
+    m_objects.push_back(std::move(lampPanel));
 
 #ifdef HUD_PLATFORM_RPI5
     ThreadUtils::PinThreadToCore(0);
@@ -167,7 +167,7 @@ void Engine::Run() {
         lastCounter = currentCounter;
 
         HandleInput();
-        m_interactionBridge->Update(m_state, m_windows);
+        m_interactionBridge->Update(m_state, m_objects);
         m_uiManager->BeginFrame();
         Update(dt);
         Render();
@@ -203,8 +203,8 @@ void Engine::Update(double dt) {
 
     m_arCamera.Update();
 
-    for (auto& window : m_windows) {
-        window->Update(static_cast<float>(dt));
+    for (auto& obj : m_objects) {
+        obj->Update(static_cast<float>(dt));
     }
 }
 
@@ -212,17 +212,17 @@ void Engine::Render() {
     m_uiManager->EndFrame();
     m_display.BeginFrame();
 
-    for (auto& window : m_windows) {
-        if (!window->isVisible()) continue;
-        switch (window->getLockMode()) {
+    for (auto& obj : m_objects) {
+        if (!obj->isVisible()) continue;
+        switch (obj->getLockMode()) {
             case UI::LockMode::World:
-                window->Render(m_arCamera.GetWorldMVP());
+                obj->Render(m_arCamera.GetWorldMVP());
                 break;
             case UI::LockMode::Body:
-                window->Render(m_arCamera.GetBodyMVP());
+                obj->Render(m_arCamera.GetBodyMVP());
                 break;
             case UI::LockMode::Head:
-                window->Render(m_arCamera.GetHUDMVP());
+                obj->Render(m_arCamera.GetHUDMVP());
                 break;
         }
     }

@@ -5,14 +5,14 @@
 #include <vector>
 
 #include "Core/SharedState.hpp"
-#include "SpatialWindow.hpp"
+#include "UI/SpatialObject.hpp"
 
 namespace UI {
-class HandTrackingWindow : public SpatialWindow {
+class HandVisualizer : public SpatialObject {
    public:
-    HandTrackingWindow(std::shared_ptr<Core::SharedState> state);
+    HandVisualizer(std::shared_ptr<Core::SharedState> state);
 
-    ~HandTrackingWindow() override;
+    ~HandVisualizer() override;
 
     void Init() override;
 

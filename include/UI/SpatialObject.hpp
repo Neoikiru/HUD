@@ -27,11 +27,11 @@ struct Transform {
     }
 };
 
-class SpatialWindow {
+class SpatialObject {
    public:
-    SpatialWindow() : m_lockMode(LockMode::World), m_isVisible(false) {}
+    SpatialObject() : m_lockMode(LockMode::World), m_isVisible(false) {}
 
-    virtual ~SpatialWindow() = default;
+    virtual ~SpatialObject() = default;
 
     virtual void Init() = 0;
 
