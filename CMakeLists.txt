@@ -129,6 +129,16 @@ else()
     target_compile_options(hud_core PRIVATE -Wall -Wextra -pedantic)
 endif()
 
+# --- Auto-registered Panel Apps (OBJECT library so static registrars are never stripped) ---
+file(GLOB HUD_PANEL_SOURCES CONFIGURE_DEPENDS "src/UI/Panels/*.cpp")
+add_library(hud_panels OBJECT ${HUD_PANEL_SOURCES})
+target_link_libraries(hud_panels PRIVATE hud_core)
+if(MSVC)
+    target_compile_options(hud_panels PRIVATE /W4)
+else()
+    target_compile_options(hud_panels PRIVATE -Wall -Wextra -pedantic)
+endif()
+
 # --- Raspberry Pi 5 Hardware & Perception Target ---
 if(HUD_TARGET_PLATFORM STREQUAL "RPI5")
     # Fetch ncnn
@@ -217,6 +227,7 @@ if(HUD_TARGET_PLATFORM STREQUAL "RPI5")
 
     add_executable(hud
         src/main.cpp
+        $<TARGET_OBJECTS:hud_panels>
     )
 
     target_link_libraries(hud PRIVATE
@@ -248,6 +259,7 @@ else()
 
     add_executable(hud
         src/main.cpp
+        $<TARGET_OBJECTS:hud_panels>
     )
 
     target_link_libraries(hud PRIVATE
