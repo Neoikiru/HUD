@@ -48,12 +48,17 @@ bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
     float bestPixelX = 0.0f;
     float bestPixelY = 0.0f;
 
-    // Check for closest panel hit
+    // Check for closest panel hit (supports World and Body lock modes)
     for (const auto& objPtr : objects) {
         auto* panel = dynamic_cast<UI::SpatialPanel*>(objPtr.get());
         if (!panel || !panel->isVisible()) continue;
 
-        glm::vec3 planeCenter = panel->transform.position;
+        UI::LockMode lockMode = panel->getLockMode();
+        if (lockMode == UI::LockMode::Head) continue;
+
+        // Body-locked panels follow headPos (SLAM translation) while staying fixed in world orientation
+        glm::vec3 planeCenter =
+            (lockMode == UI::LockMode::Body) ? (headPos + panel->transform.position) : panel->transform.position;
         glm::quat planeRot = panel->transform.rotation;
 
         // Rotate normal to match panel tilt

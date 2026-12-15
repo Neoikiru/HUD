@@ -124,4 +124,45 @@ TEST_F(InteractionBridgeTest, ReleasesMouseWhenPointerBecomesInactive) {
     ImGui::EndFrame();
 }
 
+TEST_F(InteractionBridgeTest, HitsBodyLockedPanelAfterSlamTranslation) {
+    auto bodyPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "BodyPanel", 400, 200);
+    bodyPanel->transform.position = glm::vec3(0.0f, 0.0f, -1.0f);
+    bodyPanel->transform.scale = glm::vec3(0.5f, 0.5f, 1.0f);
+    bodyPanel->setLockMode(UI::LockMode::Body);
+    bodyPanel->setVisible(true);
+    m_windows.push_back(std::move(bodyPanel));
+
+    // User walked 5 meters away from world origin
+    m_state->slamPosition = glm::vec3(5.0f, 1.0f, 3.0f);
+    m_state->isPointerActive = true;
+    m_state->worldPointer = m_state->slamPosition + glm::vec3(0.0f, 0.0f, -0.5f);
+    m_state->isPinching.store(true);
+
+    EXPECT_TRUE(m_bridge.Update(m_state, m_windows));
+
+    ImGuiIO& io = ImGui::GetIO();
+    unsigned char* pixels = nullptr;
+    int w = 0, h = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &w, &h);
+    ImGui::NewFrame();
+    EXPECT_NEAR(io.MousePos.x, 200.0f, 1e-2f);
+    EXPECT_NEAR(io.MousePos.y, 100.0f, 1e-2f);
+    EXPECT_TRUE(io.MouseDown[0]);
+    ImGui::EndFrame();
+}
+
+TEST_F(InteractionBridgeTest, IgnoresHeadLockedPanelsIn3DRaycast) {
+    auto headPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "HeadPanel", 400, 200);
+    headPanel->transform.position = glm::vec3(0.0f, 0.0f, -1.0f);
+    headPanel->transform.scale = glm::vec3(0.5f, 0.5f, 1.0f);
+    headPanel->setLockMode(UI::LockMode::Head);
+    headPanel->setVisible(true);
+    m_windows.push_back(std::move(headPanel));
+
+    m_state->isPointerActive = true;
+    m_state->worldPointer = glm::vec3(0.0f, 0.0f, -0.5f);
+
+    EXPECT_FALSE(m_bridge.Update(m_state, m_windows));
+}
+
 }  // namespace
