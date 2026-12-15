@@ -12,5 +12,8 @@ class InteractionBridge {
     // Check if pointer is hovering over UI panel
     bool Update(std::shared_ptr<SharedState> state, const std::vector<std::unique_ptr<UI::SpatialObject>>& objects);
     bool Update(std::shared_ptr<SharedState> state, const std::vector<std::unique_ptr<UI::SpatialPanel>>& panels);
+
+   private:
+    bool m_lastButtonDown = false;
 };
 }  // namespace Core

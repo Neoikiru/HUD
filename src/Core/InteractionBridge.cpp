@@ -10,7 +10,7 @@ namespace Core {
 namespace {
 
 template <typename PtrVec>
-bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items) {
+bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items, bool& lastButtonDown) {
     glm::vec3 headPos;
     glm::vec3 fingerTipPos;
     bool isPointerActive = false;
@@ -32,7 +32,10 @@ bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items) {
     ImGuiIO& io = ImGui::GetIO();
 
     if (!isPointerActive) {
-        io.AddMouseButtonEvent(0, false);
+        if (lastButtonDown) {
+            io.AddMouseButtonEvent(0, false);
+            lastButtonDown = false;
+        }
         io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
         return false;
     }
@@ -40,7 +43,10 @@ bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items) {
     glm::vec3 rayOrigin = headPos;
     glm::vec3 rayVec = fingerTipPos - headPos;
     if (glm::dot(rayVec, rayVec) < 1e-8f) {
-        io.AddMouseButtonEvent(0, false);
+        if (lastButtonDown) {
+            io.AddMouseButtonEvent(0, false);
+            lastButtonDown = false;
+        }
         io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
         return false;
     }
@@ -102,11 +108,17 @@ bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items) {
 
     if (hasHit) {
         io.AddMousePosEvent(bestPixelX, bestPixelY);
-        io.AddMouseButtonEvent(0, isPinching);
+        if (isPinching != lastButtonDown) {
+            io.AddMouseButtonEvent(0, isPinching);
+            lastButtonDown = isPinching;
+        }
         return true;
     }
 
-    io.AddMouseButtonEvent(0, false);
+    if (lastButtonDown) {
+        io.AddMouseButtonEvent(0, false);
+        lastButtonDown = false;
+    }
     io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
     return false;
 }
@@ -115,12 +127,12 @@ bool UpdateImpl(std::shared_ptr<SharedState> state, const PtrVec& items) {
 
 bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
                                const std::vector<std::unique_ptr<UI::SpatialObject>>& objects) {
-    return UpdateImpl(std::move(state), objects);
+    return UpdateImpl(std::move(state), objects, m_lastButtonDown);
 }
 
 bool InteractionBridge::Update(std::shared_ptr<SharedState> state,
                                const std::vector<std::unique_ptr<UI::SpatialPanel>>& panels) {
-    return UpdateImpl(std::move(state), panels);
+    return UpdateImpl(std::move(state), panels, m_lastButtonDown);
 }
 
 }  // namespace Core
