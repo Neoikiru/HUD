@@ -12,10 +12,8 @@
 #include "Core/ThreadUtils.hpp"
 #include "UI/DemoCube.hpp"
 #include "UI/HandVisualizer.hpp"
+#include "UI/PanelRegistry.hpp"
 #include "UI/SpatialPanel.hpp"
-#include "UI/Widgets/ButtonWidget.hpp"
-#include "UI/Widgets/DynamicTextWidget.hpp"
-#include "UI/Widgets/FanWidget.hpp"
 
 namespace Core {
 Engine::Engine(std::shared_ptr<SharedState> state)
@@ -25,6 +23,7 @@ Engine::~Engine() {
     if (m_sensorBackend) m_sensorBackend->Stop();
     if (m_cameraTexture) SDL_DestroyTexture(m_cameraTexture);
 
+    if (m_panelManager) m_panelManager->DestroyAll();
     for (auto& obj : m_objects) {
         obj->Destroy();
     }
@@ -81,71 +80,52 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
     handVisualizer->setLockMode(UI::LockMode::World);
     m_objects.push_back(std::move(handVisualizer));
 
-    // Home Assistant helper
-    auto sendHACommand = [this](const std::string& domain, const std::string& service, const std::string& payload) {
-        if (m_haClient) {
-            m_haClient->CallService(domain, service, payload);
+    // Initialize dynamic panel manager & context
+    m_panelManager = std::make_unique<UI::PanelManager>(m_uiManager);
+    m_panelContext.state = m_state;
+    m_panelContext.haClient = m_haClient.get();
+    m_panelContext.panelManager = m_panelManager.get();
+
+    // 1. Default Head-locked compact HUD status strip (glued to top of display)
+    m_panelManager->Build("HUD Status", 480, 90)
+        .Lock(UI::LockMode::Head)
+        .At(glm::vec3(0.0f, 0.82f, 0.0f))
+        .Scale(glm::vec3(0.85f, 0.14f, 1.0f))
+        .AddDynamicText([this]() {
+            double dt = m_state->frameTime.load();
+            int fps = (dt > 0.0) ? static_cast<int>(1.0 / dt) : 0;
+            size_t count = m_panelManager ? m_panelManager->GetActiveCount() : 0;
+            bool pinch = m_state->isPinching.load();
+            return "HUD | " + std::to_string(fps) + " FPS | Panels: " + std::to_string(count) +
+                   (pinch ? " | [PINCH]" : "");
+        })
+        .Spawn("hud_status");
+
+    // 2. Default Body-locked collapsible Launcher Panel (auto-populated from PanelRegistry)
+    auto launcherBuilder = m_panelManager->Build("HUD Launcher", 520, 480);
+    launcherBuilder.Lock(UI::LockMode::Body)
+        .At(glm::vec3(0.0f, -0.22f, -1.25f))
+        .Scale(glm::vec3(0.32f, 0.28f, 1.0f))
+        .AddHeader("HUD Launcher");
+
+    auto groupedPanels = UI::PanelRegistry::Instance().GetByCategory();
+    bool expandFirst = true;
+    for (const auto& [category, entries] : groupedPanels) {
+        std::vector<std::shared_ptr<UI::IWidget>> catButtons;
+        for (const UI::PanelEntry* entry : entries) {
+            std::string panelId = entry->meta.id;
+            std::string label = entry->meta.title;
+            catButtons.push_back(std::make_shared<UI::ButtonWidget>(label, [this, panelId]() {
+                UI::PanelRegistry::Instance().SpawnOrToggle(panelId, *m_panelManager, m_panelContext);
+            }));
         }
-    };
-    // 1. info
-    auto infoPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "Telemetry", 600, 400);
-    infoPanel->transform.position = glm::vec3(0.0f, -0.1f, -1.5f);
-    infoPanel->transform.scale = glm::vec3(0.35f, 0.25f, 1.0f);
-    infoPanel->setLockMode(UI::LockMode::World);
+        launcherBuilder.AddCollapsible(category, expandFirst, std::move(catButtons));
+        expandFirst = false;
+    }
+    launcherBuilder.Spawn("launcher");
 
-    auto telemetryWidget = std::make_shared<UI::DynamicTextWidget>([this]() {
-        double dt = m_state->frameTime.load();
-        double fps = (dt > 0.0) ? (1.0 / dt) : 0.0;
-        uint64_t latency = m_state->inferenceLatency.load();
-        bool pinch = m_state->isPinching.load();
-
-        std::string text = "PROJECT HUD v1.0\n";
-        text += "-------------------\n";
-        text += "Engine FPS: " + std::to_string((int)fps) + "\n";
-        text += "AI Latency: " + std::to_string(latency) + " ms\n";
-        text += "Pinch State: " + std::string(pinch ? "[ACTIVE]" : "[OPEN]") + "\n\n ";
-
-        return text;
-    });
-
-    infoPanel->AddWidget(telemetryWidget);
-    infoPanel->Init();
-    infoPanel->setVisible(true);
-    m_objects.push_back(std::move(infoPanel));
-
-    // 2. fan
-    auto fanPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "Climate", 700, 500);
-    fanPanel->transform.position = glm::vec3(-1.2f, -0.2f, -1.2f);
-    fanPanel->transform.scale = glm::vec3(0.35f, 0.25f, 1.0f);
-    fanPanel->transform.rotation = glm::angleAxis(glm::radians(50.0f), glm::vec3(0, 1, 0));
-    fanPanel->setLockMode(UI::LockMode::World);
-
-    auto fanWidget = std::make_shared<UI::FanWidget>(sendHACommand);
-
-    fanPanel->AddWidget(fanWidget);
-    fanPanel->Init();
-    fanPanel->setVisible(true);
-    m_objects.push_back(std::move(fanPanel));
-
-    // 3. lamp
-    auto lampPanel = std::make_unique<UI::SpatialPanel>(m_uiManager, "Lighting", 500, 300);
-    lampPanel->transform.position = glm::vec3(1.6f, 0.0f, -1.0f);
-    lampPanel->transform.scale = glm::vec3(0.25f, 0.15f, 1.0f);
-    lampPanel->transform.rotation = glm::angleAxis(glm::radians(-45.0f), glm::vec3(0, 1, 0));
-    lampPanel->setLockMode(UI::LockMode::World);
-
-    auto lampButton = std::make_shared<UI::ButtonWidget>(
-        "Toggle",
-        [sendHACommand]() {
-            sendHACommand("switch", "toggle", "{\"entity_id\": \"switch.desk_lamp\"}");
-            sendHACommand("light", "toggle", "{\"entity_id\": \"light.wled\"}");
-        },
-        "Lamp");
-
-    lampPanel->AddWidget(lampButton);
-    lampPanel->Init();
-    lampPanel->setVisible(true);
-    m_objects.push_back(std::move(lampPanel));
+    // Flush initial panels immediately so they are ready on frame 1
+    m_panelManager->FlushPending();
 
 #ifdef HUD_PLATFORM_RPI5
     ThreadUtils::PinThreadToCore(0);
@@ -167,7 +147,9 @@ void Engine::Run() {
         lastCounter = currentCounter;
 
         HandleInput();
-        m_interactionBridge->Update(m_state, m_objects);
+        if (m_panelManager) {
+            m_interactionBridge->Update(m_state, m_panelManager->GetActivePanels());
+        }
         m_uiManager->BeginFrame();
         Update(dt);
         Render();
@@ -206,6 +188,9 @@ void Engine::Update(double dt) {
     for (auto& obj : m_objects) {
         obj->Update(static_cast<float>(dt));
     }
+    if (m_panelManager) {
+        m_panelManager->UpdateAll(static_cast<float>(dt));
+    }
 }
 
 void Engine::Render() {
@@ -225,6 +210,10 @@ void Engine::Render() {
                 obj->Render(m_arCamera.GetHUDMVP());
                 break;
         }
+    }
+
+    if (m_panelManager) {
+        m_panelManager->RenderAll(m_arCamera.GetWorldMVP(), m_arCamera.GetBodyMVP(), m_arCamera.GetHUDMVP());
     }
 
     m_display.EndFrame();

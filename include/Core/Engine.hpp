@@ -11,6 +11,7 @@
 #include "Rendering/ARCamera.hpp"
 #include "Rendering/DisplayManager.hpp"
 #include "Rendering/SpatialUIManager.hpp"
+#include "UI/PanelManager.hpp"
 #include "UI/SpatialObject.hpp"
 
 namespace Core {
@@ -42,6 +43,8 @@ class Engine {
 
     Rendering::ARCamera m_arCamera;
     std::vector<std::unique_ptr<UI::SpatialObject>> m_objects;
+    std::unique_ptr<UI::PanelManager> m_panelManager;
+    UI::PanelContext m_panelContext;
 
     std::shared_ptr<Rendering::SpatialUIManager> m_uiManager;
 
