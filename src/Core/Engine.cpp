@@ -158,62 +158,19 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
 }
 
 void Engine::Run() {
-    uint64_t lastTime = SDL_GetTicks();
-
     uint64_t perfFreq = SDL_GetPerformanceFrequency();
-
-    int frameCount = 0;
-    double accumInput = 0.0;
-    double accumUpdate = 0.0;
-    double accumRender = 0.0;
-    double accumTotal = 0.0;
+    uint64_t lastCounter = SDL_GetPerformanceCounter();
 
     while (m_isRunning) {
-        uint64_t frameStart = SDL_GetPerformanceCounter();
+        uint64_t currentCounter = SDL_GetPerformanceCounter();
+        double dt = static_cast<double>(currentCounter - lastCounter) / static_cast<double>(perfFreq);
+        lastCounter = currentCounter;
 
-        uint64_t currentTime = SDL_GetTicks();
-        double dt = (currentTime - lastTime) / 1000.0;
-        lastTime = currentTime;
-
-        // Measure input handling
-        uint64_t t0 = SDL_GetPerformanceCounter();
         HandleInput();
-
         m_interactionBridge->Update(m_state, m_windows);
         m_uiManager->BeginFrame();
-        // Measure update phase
-        uint64_t t1 = SDL_GetPerformanceCounter();
         Update(dt);
-
-        // Measure render phase
-        uint64_t t2 = SDL_GetPerformanceCounter();
         Render();
-        uint64_t t3 = SDL_GetPerformanceCounter();
-
-        double inputMs = ((t1 - t0) * 1000.0) / perfFreq;
-        double updateMs = ((t2 - t1) * 1000.0) / perfFreq;
-        double renderMs = ((t3 - t2) * 1000.0) / perfFreq;
-        double totalMs = ((t3 - frameStart) * 1000.0) / perfFreq;
-
-        accumInput += inputMs;
-        accumUpdate += updateMs;
-        accumRender += renderMs;
-        accumTotal += totalMs;
-
-        // Print averages periodically
-        frameCount++;
-        if (frameCount >= 240) {
-            // SDL_Log(
-            //     "[Engine] [Telemetry] Avg over 120 frames | Input: %.3f ms | Update: %.3f ms | Render: %.3f ms |
-            //     Total: %.3f ms (%.1f FPS)", accumInput / 120.0, accumUpdate / 120.0, accumRender / 120.0, accumTotal
-            //     / 120.0, 1000.0 / (accumTotal / 120.0));
-
-            frameCount = 0.0;
-            accumInput = 0.0;
-            accumUpdate = 0.0;
-            accumRender = 0.0;
-            accumTotal = 0.0;
-        }
     }
 }
 
@@ -253,18 +210,8 @@ void Engine::Update(double dt) {
 
 void Engine::Render() {
     m_uiManager->EndFrame();
-    static uint64_t perfFreq = SDL_GetPerformanceFrequency();
-    static int frameCount = 0.0;
-    static double accumInput = 0.0;
-    static double accumRender = 0.0;
-    static double accumEndFrame = 0.0;
-    static double accumTotal = 0.0;
-    uint64_t frameStart = SDL_GetPerformanceCounter();
-
-    uint64_t t0 = SDL_GetPerformanceCounter();
     m_display.BeginFrame();
 
-    uint64_t t1 = SDL_GetPerformanceCounter();
     for (auto& window : m_windows) {
         if (!window->isVisible()) continue;
         switch (window->getLockMode()) {
@@ -280,37 +227,6 @@ void Engine::Render() {
         }
     }
 
-    uint64_t t2 = SDL_GetPerformanceCounter();
     m_display.EndFrame();
-
-    uint64_t t3 = SDL_GetPerformanceCounter();
-
-    double frameBeginMs = ((t1 - t0) * 1000.0) / perfFreq;
-    double renderWindowsMs = ((t2 - t1) * 1000.0) / perfFreq;
-    double endFrameMs = ((t3 - t2) * 1000.0) / perfFreq;
-    double totalMs = ((t3 - frameStart) * 1000.0) / perfFreq;
-
-    // Accumulate
-    accumInput += frameBeginMs;
-    accumRender += renderWindowsMs;
-    accumEndFrame += endFrameMs;
-    accumTotal += totalMs;
-
-    // Print average every 60 frames
-    frameCount++;
-    if (frameCount >= 120) {
-        // SDL_Log(
-        //     "[Engine] [Telemetry] Avg over 120 frames | FrameBegin: %.3f ms | RenderWindows: %.3f ms | endFrame: %.3f
-        //     ms | Total: %.3f ms (%.1f FPS)", accumInput / 120.0, accumRender / 120.0, accumEndFrame / 120.0,
-        //     accumTotal / 120.0,
-        //     1000.0 / (accumTotal / 120.0));
-
-        // Reset accumulators
-        frameCount = 0.0;
-        accumInput = 0.0;
-        accumRender = 0.0;
-        accumEndFrame = 0.0;
-        accumTotal = 0.0;
-    }
 }
 }  // namespace Core
