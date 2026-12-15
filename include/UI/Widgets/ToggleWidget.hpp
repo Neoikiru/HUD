@@ -17,9 +17,10 @@ class ToggleWidget : public IWidget {
 
     void Draw() override {
         bool state = m_valuePtr ? *m_valuePtr : m_ownedValue;
+        const bool pushedColor = state;
         std::string display = m_label + ": " + (state ? "ON" : "OFF");
 
-        if (state) {
+        if (pushedColor) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.65f, 0.45f, 0.9f));
         }
 
@@ -35,7 +36,7 @@ class ToggleWidget : public IWidget {
             }
         }
 
-        if (state) {
+        if (pushedColor) {
             ImGui::PopStyleColor();
         }
     }
