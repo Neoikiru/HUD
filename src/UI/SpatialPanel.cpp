@@ -65,8 +65,9 @@ void SpatialPanel::Update(float deltaTime) {
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);          // Curved buttons
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10, 15));  // Give elements breathing room
 
-    // Smoked glass background (Dark blue/grey with 70% opacity)
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.05f, 0.08f, 0.12f, 0.70f));
+    // Smoked glass background for 3D panels; constant high-opacity background for Head-locked HUD
+    float bgAlpha = (m_lockMode == LockMode::Head) ? 0.95f : 0.70f;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.05f, 0.08f, 0.12f, bgAlpha));
     // Neon Cyan buttons
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.4f, 0.5f, 0.8f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.0f, 0.7f, 0.8f, 1.0f));
@@ -115,7 +116,11 @@ void SpatialPanel::Render(const glm::mat4& viewProjectionMatrix) {
     glm::mat4 mvp = viewProjectionMatrix * transform.GetModelMatrix();
     glUniformMatrix4fv(m_uiManager->GetPanelMvpLocation(), 1, GL_FALSE, &mvp[0][0]);
 
-    glEnable(GL_DEPTH_TEST);
+    if (m_lockMode == LockMode::Head) {
+        glDisable(GL_DEPTH_TEST);
+    } else {
+        glEnable(GL_DEPTH_TEST);
+    }
     glDepthMask(GL_FALSE);  // Glass shouldn't occlude things behind it
     glDisable(GL_CULL_FACE);
 
@@ -132,6 +137,7 @@ void SpatialPanel::Render(const glm::mat4& viewProjectionMatrix) {
 
     glBindVertexArray(0);
     glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
 }
 

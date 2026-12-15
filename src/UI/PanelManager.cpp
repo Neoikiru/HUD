@@ -102,18 +102,21 @@ void PanelManager::UpdateAll(float deltaTime) {
 }
 
 void PanelManager::RenderAll(const glm::mat4& worldMVP, const glm::mat4& bodyMVP, const glm::mat4& hudMVP) {
+    // Pass A: 3D depth-tested World and Body panels
     for (auto& panel : m_activePanels) {
         if (!panel->isVisible()) continue;
-        switch (panel->getLockMode()) {
-            case LockMode::World:
-                panel->Render(worldMVP);
-                break;
-            case LockMode::Body:
-                panel->Render(bodyMVP);
-                break;
-            case LockMode::Head:
-                panel->Render(hudMVP);
-                break;
+        if (panel->getLockMode() == LockMode::World) {
+            panel->Render(worldMVP);
+        } else if (panel->getLockMode() == LockMode::Body) {
+            panel->Render(bodyMVP);
+        }
+    }
+
+    // Pass B: Head-locked HUD overlays always render last, on top of 3D space
+    for (auto& panel : m_activePanels) {
+        if (!panel->isVisible()) continue;
+        if (panel->getLockMode() == LockMode::Head) {
+            panel->Render(hudMVP);
         }
     }
 }
