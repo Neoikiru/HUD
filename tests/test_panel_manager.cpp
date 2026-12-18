@@ -84,4 +84,47 @@ TEST(PanelRegistryTest, AutoRegistersBuiltInPanelsAndTogglesSingletons) {
     EXPECT_EQ(mgr.GetActiveCount(), 2u);
 }
 
+TEST(PanelManagerTest, TransitionWorldBodyHeadPreservesPoseAndScale) {
+    auto uiManager = std::make_shared<Rendering::SpatialUIManager>(1024);
+    UI::PanelManager mgr(uiManager, /*headless=*/true);
+
+    glm::vec3 origWorldPos(2.0f, 0.5f, -3.0f);
+    glm::vec3 origScale(0.35f, 0.25f, 1.0f);
+    glm::quat origRot = glm::angleAxis(glm::radians(20.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
+    UI::PanelId id = mgr.Build("Panel", 400, 300)
+                         .Lock(UI::LockMode::World)
+                         .At(origWorldPos)
+                         .Rotate(origRot)
+                         .Scale(origScale)
+                         .Spawn();
+    mgr.FlushPending();
+
+    glm::vec3 slamPos(1.0f, 0.0f, -1.0f);
+    glm::quat bodyYaw = glm::angleAxis(glm::radians(45.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::quat headRot = glm::angleAxis(glm::radians(30.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
+    // World -> Body -> World round-trip must have zero jump
+    ASSERT_TRUE(mgr.TransitionLockMode(id, UI::LockMode::Body, slamPos, headRot, bodyYaw));
+    UI::SpatialPanel* p = mgr.FindById(id);
+    EXPECT_EQ(p->getLockMode(), UI::LockMode::Body);
+    glm::vec3 reconstructedWorld = slamPos + (bodyYaw * p->transform.position);
+    EXPECT_NEAR(glm::distance(reconstructedWorld, origWorldPos), 0.0f, 1e-4f);
+
+    ASSERT_TRUE(mgr.TransitionLockMode(id, UI::LockMode::World, slamPos, headRot, bodyYaw));
+    EXPECT_EQ(p->getLockMode(), UI::LockMode::World);
+    EXPECT_NEAR(glm::distance(p->transform.position, origWorldPos), 0.0f, 1e-4f);
+
+    // World -> Head docks and saves scale; Head -> World pops out in front of gaze and restores scale
+    ASSERT_TRUE(mgr.TransitionLockMode(id, UI::LockMode::Head, slamPos, headRot, bodyYaw));
+    EXPECT_EQ(p->getLockMode(), UI::LockMode::Head);
+    EXPECT_TRUE(p->HasSaved3DScale());
+
+    ASSERT_TRUE(mgr.TransitionLockMode(id, UI::LockMode::World, slamPos, headRot, bodyYaw));
+    EXPECT_EQ(p->getLockMode(), UI::LockMode::World);
+    EXPECT_NEAR(glm::distance(p->transform.scale, origScale), 0.0f, 1e-4f);
+    glm::vec3 expectedGazePos = slamPos + (headRot * glm::vec3(0.0f, 0.0f, -1.2f));
+    EXPECT_NEAR(glm::distance(p->transform.position, expectedGazePos), 0.0f, 1e-4f);
+}
+
 }  // namespace

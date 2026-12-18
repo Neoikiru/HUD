@@ -22,6 +22,18 @@ class PanelManager {
     explicit PanelManager(std::shared_ptr<Rendering::SpatialUIManager> uiManager, bool headless = false);
     ~PanelManager();
 
+    void SetSharedState(std::shared_ptr<Core::SharedState> state) { m_state = std::move(state); }
+
+    // Transitions a panel between World, Body, and Head lock modes cleanly (zero-jump World <-> Body,
+    // preserves 3D scale when docking to/from Head).
+    bool TransitionLockMode(PanelId id, LockMode targetMode, const glm::vec3& slamPos, const glm::quat& headRot,
+                            const glm::quat& bodyYawRot = glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+                            const glm::vec3& headDockPos = glm::vec3(0.0f, 0.55f, 0.0f),
+                            const glm::vec3& headDockScale = glm::vec3(0.55f, 0.25f, 1.0f));
+
+    // Convenience toggle between World and Body using the attached SharedState pose.
+    bool ToggleWorldBodyLock(PanelId id);
+
     // Queue a panel for spawning; returns its assigned PanelId immediately.
     PanelId Spawn(std::unique_ptr<SpatialPanel> panel, const std::string& registeredTypeId = "");
 
@@ -49,6 +61,7 @@ class PanelManager {
 
    private:
     std::shared_ptr<Rendering::SpatialUIManager> m_uiManager;
+    std::shared_ptr<Core::SharedState> m_state;
     bool m_headless = false;
     PanelId m_nextId = 1;
 

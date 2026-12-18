@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "Core/SharedState.hpp"
+
 namespace UI {
 
 PanelManager::PanelManager(std::shared_ptr<Rendering::SpatialUIManager> uiManager, bool headless)
@@ -131,6 +133,69 @@ void PanelManager::DestroyAll() {
     }
     m_pendingSpawn.clear();
     m_pendingDestroy.clear();
+}
+
+bool PanelManager::TransitionLockMode(PanelId id, LockMode targetMode, const glm::vec3& slamPos,
+                                      const glm::quat& headRot, const glm::quat& bodyYawRot,
+                                      const glm::vec3& headDockPos, const glm::vec3& headDockScale) {
+    SpatialPanel* panel = FindById(id);
+    if (!panel) return false;
+
+    LockMode currentMode = panel->getLockMode();
+    if (currentMode == targetMode) return true;
+
+    // 1. Convert current transform into canonical world space
+    glm::vec3 worldPos = panel->transform.position;
+    glm::quat worldRot = panel->transform.rotation;
+
+    if (currentMode == LockMode::Body) {
+        worldPos = slamPos + (bodyYawRot * panel->transform.position);
+        worldRot = glm::normalize(bodyYawRot * panel->transform.rotation);
+    } else if (currentMode == LockMode::Head) {
+        worldPos = slamPos + (headRot * glm::vec3(0.0f, 0.0f, -1.2f));
+        worldRot = glm::normalize(headRot);
+        if (panel->HasSaved3DScale()) {
+            panel->transform.scale = panel->GetSaved3DScale();
+        }
+    }
+
+    // 2. Convert canonical world space into target frame
+    if (targetMode == LockMode::World) {
+        panel->transform.position = worldPos;
+        panel->transform.rotation = worldRot;
+    } else if (targetMode == LockMode::Body) {
+        glm::quat invBody = glm::inverse(bodyYawRot);
+        panel->transform.position = invBody * (worldPos - slamPos);
+        panel->transform.rotation = glm::normalize(invBody * worldRot);
+    } else if (targetMode == LockMode::Head) {
+        if (currentMode != LockMode::Head) {
+            panel->Save3DScale(panel->transform.scale);
+        }
+        panel->transform.position = headDockPos;
+        panel->transform.rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        panel->transform.scale = headDockScale;
+    }
+
+    panel->setLockMode(targetMode);
+    return true;
+}
+
+bool PanelManager::ToggleWorldBodyLock(PanelId id) {
+    SpatialPanel* panel = FindById(id);
+    if (!panel || !m_state) return false;
+
+    LockMode target = (panel->getLockMode() == LockMode::World) ? LockMode::Body : LockMode::World;
+    glm::vec3 slamPos{0.0f};
+    glm::quat headRot{1.0f, 0.0f, 0.0f, 0.0f};
+    {
+        std::lock_guard lock(m_state->slamMtx);
+        slamPos = m_state->slamPosition;
+    }
+    {
+        std::lock_guard lock(m_state->imuMutex);
+        headRot = m_state->headRotation;
+    }
+    return TransitionLockMode(id, target, slamPos, headRot);
 }
 
 // --- PanelBuilder ---

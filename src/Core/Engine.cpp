@@ -82,6 +82,7 @@ void Engine::Initialize(const AppConfig& config, std::unique_ptr<IActionButton> 
 
     // Initialize dynamic panel manager & context
     m_panelManager = std::make_unique<UI::PanelManager>(m_uiManager);
+    m_panelManager->SetSharedState(m_state);
     m_panelContext.state = m_state;
     m_panelContext.haClient = m_haClient.get();
     m_panelContext.panelManager = m_panelManager.get();

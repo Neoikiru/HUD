@@ -63,8 +63,17 @@ class SpatialPanel : public SpatialObject {
         AddWidget(std::make_shared<CollapsibleWidget>(title, expandedByDefault, std::move(children)));
     }
     void AddCloseButton(const std::string& label = "Close");
+    void AddLockToggle();
 
     void RequestClose();
+    void ToggleWorldBodyLock();
+
+    void Save3DScale(const glm::vec3& scale) {
+        m_saved3DScale = scale;
+        m_hasSaved3DScale = true;
+    }
+    bool HasSaved3DScale() const { return m_hasSaved3DScale; }
+    glm::vec3 GetSaved3DScale() const { return m_saved3DScale; }
 
     void SetPanelId(PanelId id) { m_panelId = id; }
     PanelId GetPanelId() const { return m_panelId; }
@@ -84,6 +93,8 @@ class SpatialPanel : public SpatialObject {
     std::string m_registeredTypeId;
     PanelId m_panelId = kInvalidPanelId;
     PanelManager* m_ownerManager = nullptr;
+    glm::vec3 m_saved3DScale{0.3f, 0.2f, 1.0f};
+    bool m_hasSaved3DScale = false;
 
     // UI sizing
     uint32_t m_atlasHandle = Rendering::kInvalidAtlasHandle;
