@@ -10,7 +10,7 @@ class QuickNotePanel : public SpatialPanel {
     static PanelMeta Meta() { return {"quick_note", "Quick Note", "Tools", /*singleton=*/false}; }
 
     QuickNotePanel(std::shared_ptr<Rendering::SpatialUIManager> uiManager, const PanelContext& ctx)
-        : SpatialPanel(std::move(uiManager), "Quick Note", 420, 340) {
+        : SpatialPanel(std::move(uiManager), "Quick Note", 420, 410) {
         (void)ctx;
         static int s_noteCounter = 0;
         int noteIndex = ++s_noteCounter;
@@ -18,12 +18,13 @@ class QuickNotePanel : public SpatialPanel {
         float yOffset = 0.15f + ((noteIndex / 3) % 2) * 0.20f;
 
         transform.position = glm::vec3(xOffset, yOffset, -1.15f);
-        transform.scale = glm::vec3(0.24f, 0.20f, 1.0f);
+        transform.scale = glm::vec3(0.24f, 0.24f, 1.0f);
         setLockMode(LockMode::World);
 
         AddHeader("Note #" + std::to_string(noteIndex));
-        AddText("World-locked dynamic panel.\nWalk with WASD to verify!");
+        AddText("Dynamic panel.\nToggle lock mode below!");
         AddSeparator();
+        AddLockToggle();
         AddCloseButton("Close");
     }
 };

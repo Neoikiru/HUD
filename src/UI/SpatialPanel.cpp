@@ -164,9 +164,39 @@ void SpatialPanel::AddCloseButton(const std::string& label) {
     AddButton(label, [this]() { RequestClose(); });
 }
 
+void SpatialPanel::AddLockToggle() {
+    class LockToggleWidget : public IWidget {
+       public:
+        explicit LockToggleWidget(SpatialPanel* panel) : m_panel(panel) {}
+        void Draw() override {
+            bool isBody = (m_panel->getLockMode() == LockMode::Body);
+            std::string label = isBody ? "Mode: BODY (Follow)" : "Mode: WORLD (Anchor)";
+            if (isBody) {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.45f, 0.70f, 0.90f));
+            }
+            if (ImGui::Button(label.c_str(), ImVec2(-1.0f, 56.0f))) {
+                m_panel->ToggleWorldBodyLock();
+            }
+            if (isBody) {
+                ImGui::PopStyleColor();
+            }
+        }
+
+       private:
+        SpatialPanel* m_panel;
+    };
+    AddWidget(std::make_shared<LockToggleWidget>(this));
+}
+
 void SpatialPanel::RequestClose() {
     if (m_ownerManager && m_panelId != kInvalidPanelId) {
         m_ownerManager->Destroy(m_panelId);
+    }
+}
+
+void SpatialPanel::ToggleWorldBodyLock() {
+    if (m_ownerManager && m_panelId != kInvalidPanelId) {
+        m_ownerManager->ToggleWorldBodyLock(m_panelId);
     }
 }
 }  // namespace UI
